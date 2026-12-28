@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import { createTemplate } from "./graph-edit";
-import { parseProject, serializeProject } from "./project-file";
+import { packProject, parseProject, serializeProject, unpackProject } from "./project-file";
+import { DEFAULT_TRAINING } from "./training";
 
-const project = createTemplate("simple-classifier", { x: 0, y: 0 })!;
+const training = { ...DEFAULT_TRAINING, optimizer: "sgd" as const, epochs: 25 };
+const project = { ...createTemplate("simple-classifier", { x: 0, y: 0 })!, training };
 
 describe("project files", () => {
   it("reads back what it wrote", () => {
-    const { nodes, edges } = parseProject(serializeProject(project));
+    const { nodes, edges, training: saved } = parseProject(serializeProject(project));
+    expect(saved).toEqual(training);
     expect(nodes).toEqual(project.nodes);
     expect(edges).toEqual(project.edges);
   });
@@ -26,5 +29,36 @@ describe("project files", () => {
     expect(parseProject(JSON.stringify({ ...project, edges })).edges).toHaveLength(
       project.edges.length
     );
+  });
+
+  it("opens files from before training was saved, and mends settings out of range", () => {
+    const { nodes, edges } = project;
+    expect(parseProject(JSON.stringify({ nodes, edges })).training).toEqual(DEFAULT_TRAINING);
+    const odd = { epochs: -4, learningRate: "fast", optimizer: "magic", batchSize: 64 };
+    expect(parseProject(JSON.stringify({ nodes, edges, training: odd })).training).toEqual({
+      ...DEFAULT_TRAINING,
+      epochs: 1,
+      batchSize: 64,
+    });
+  });
+});
+
+describe("links", () => {
+  it("carries the whole network", async () => {
+    const [first, ...rest] = project.nodes;
+    const nodes = [first, { ...rest[0], data: { ...rest[0].data, name: "encoder", off: true } }, ...rest.slice(1)];
+    const text = await packProject({ ...project, nodes });
+    expect(text).toMatch(/^[\w-]+$/);
+    const opened = await unpackProject(text);
+    expect(opened.nodes.map(({ data }) => data)).toEqual(
+      JSON.parse(JSON.stringify(nodes.map(({ data }) => data)))
+    );
+    expect(opened.edges).toHaveLength(project.edges.length);
+    expect(opened.training).toEqual(training);
+  });
+
+  it("explains a link that was cut short", async () => {
+    const text = await packProject(project);
+    await expect(unpackProject(text.slice(0, 40))).rejects.toThrow(/cut short/);
   });
 });

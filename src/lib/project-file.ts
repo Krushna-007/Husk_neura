@@ -1,24 +1,28 @@
 /**
- * Reading and writing projects: the JSON file people share, and the copy kept
- * in this browser so a reload never loses work.
+ * Reading and writing projects: the JSON file people share, the link that
+ * carries a whole network, and the copies kept in this browser.
  */
 import type { Edge, Node } from "@xyflow/react";
 
 import { useFlowStore } from "./flow-store";
 import { getLayerDefinition } from "./layer-definitions";
+import { readTraining, type Training } from "./training";
 
-const VERSION = "1.0.0";
-const STORAGE_KEY = "huskml_project";
+const VERSION = "1.1.0";
 const SAVE_DELAY_MS = 400;
 
-interface Project {
+/** Where the playground's network is kept. Courses keep their own beside it. */
+export const PLAYGROUND = "huskml_project";
+
+export interface Project {
   nodes: Node[];
   edges: Edge[];
+  training: Training;
 }
 
-export function serializeProject({ nodes, edges }: Project): string {
+export function serializeProject({ nodes, edges, training }: Project): string {
   const metadata = { exportedAt: new Date().toISOString(), version: VERSION };
-  return JSON.stringify({ nodes, edges, metadata }, null, 2);
+  return JSON.stringify({ nodes, edges, training, metadata }, null, 2);
 }
 
 /** Throws an Error whose message can be shown to the user. */
@@ -42,6 +46,7 @@ export function parseProject(text: string): Project {
   return {
     nodes: data.nodes,
     edges: data.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)),
+    training: readTraining(data.training),
   };
 }
 
@@ -54,31 +59,99 @@ export function downloadFile(name: string, content: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
-/** Bring back the last project, then keep it saved as it changes. */
-export function startAutosave() {
+/* -------------------------------------------------------------------- links */
+
+async function through(bytes: Uint8Array, stream: CompressionStream | DecompressionStream) {
+  const result = new Blob([bytes as BlobPart]).stream().pipeThrough(stream);
+  return new Uint8Array(await new Response(result).arrayBuffer());
+}
+
+/** The whole network as text short enough for a link. Nothing is uploaded. */
+export async function packProject({ nodes, edges, training }: Project): Promise<string> {
+  const short = {
+    nodes: nodes.map(({ id, type, position, data: { type: layer, params, name, off } }) => ({
+      id,
+      type,
+      position,
+      data: { type: layer, params, name, off },
+    })),
+    edges: edges.map(({ id, source, target, type }) => ({ id, source, target, type })),
+    training,
+  };
+  const bytes = await through(
+    new TextEncoder().encode(JSON.stringify(short)),
+    new CompressionStream("deflate-raw")
+  );
+  const text = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+  return text.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export async function unpackProject(text: string): Promise<Project> {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      useFlowStore.setState(parseProject(saved));
-      useFlowStore.getState().clearHistory();
-    }
+    const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    const json = await through(bytes, new DecompressionStream("deflate-raw"));
+    return parseProject(new TextDecoder().decode(json));
+  } catch {
+    throw new Error("This link is damaged or was cut short. Ask for it again.");
+  }
+}
+
+/* --------------------------------------------------------------- this browser */
+
+let workspace = PLAYGROUND;
+let timer: number | undefined;
+
+function save() {
+  window.clearTimeout(timer);
+  timer = undefined;
+  const { nodes, edges, training } = useFlowStore.getState();
+  try {
+    localStorage.setItem(workspace, JSON.stringify({ nodes, edges, training }));
+  } catch (error) {
+    console.warn("The project could not be saved in this browser:", error);
+  }
+}
+
+/** What is saved under a key, or null when there is nothing usable. */
+export function savedProject(key: string): Project | null {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved ? parseProject(saved) : null;
   } catch (error) {
     console.warn("The saved project could not be opened:", error);
+    return null;
   }
+}
 
-  const save = () => {
-    const { nodes, edges } = useFlowStore.getState();
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ nodes, edges }));
-    } catch (error) {
-      console.warn("The project could not be saved in this browser:", error);
-    }
-  };
-  let timer: number | undefined;
+function load(key: string) {
+  const empty = { nodes: [], edges: [], training: readTraining(null) };
+  useFlowStore.setState(savedProject(key) ?? empty);
+  useFlowStore.getState().clearHistory();
+}
+
+/** Put the current network away and take out another one. */
+export function openWorkspace(key: string) {
+  if (key === workspace) return;
+  save();
+  workspace = key;
+  load(key);
+}
+
+/** Bring back the last project, then keep it saved as it changes. */
+export function startAutosave() {
+  load(workspace);
   useFlowStore.subscribe((state, previous) => {
-    if (state.nodes === previous.nodes && state.edges === previous.edges) return;
+    if (
+      state.nodes === previous.nodes &&
+      state.edges === previous.edges &&
+      state.training === previous.training
+    ) {
+      return;
+    }
     window.clearTimeout(timer);
     timer = window.setTimeout(save, SAVE_DELAY_MS);
   });
-  window.addEventListener("pagehide", save);
+  // Only what is still waiting: another tab may have saved since.
+  window.addEventListener("pagehide", () => timer !== undefined && save());
 }
