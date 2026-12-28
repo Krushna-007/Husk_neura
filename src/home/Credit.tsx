@@ -9,7 +9,7 @@ import { colourOf } from "../lessons/digits/picture";
 import { applyKernel, KERNELS, loudness, toGrey } from "../lib/kernel";
 import { pictureOf } from "./objects";
 
-const PROFILE = "https://www.linkedin.com/in/krushna-parmar";
+const PROFILE = "https://www.linkedin.com/in/krushna-parmar-0b55411b3";
 /** Values from the top of a line of text to its bottom. */
 const ROWS = 40;
 /** Milliseconds to cover most of the way: strolling by itself, and after a pointer. */
