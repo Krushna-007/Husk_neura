@@ -142,8 +142,8 @@ inference never reached reports "not connected". Those are different failures
 and the totals report them separately, so a partial total never reads as a
 complete one.
 
-Verified against LeNet — 832 / 51,264 / 376,440 / 10,164 = **438,700
-parameters**, matching Keras.
+Verified against LeNet: 832 / 51,264 / 376,440 / 10,164 / 850 = **439,550
+parameters**, matching both the Keras and PyTorch models it generates.
 
 ---
 

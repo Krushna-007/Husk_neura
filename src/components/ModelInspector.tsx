@@ -74,7 +74,7 @@ function Row({ layer, maxSide, maxParams }: { layer: LayerMetrics; maxSide: numb
 
   return (
     <div className="grid grid-cols-[40px_1fr_auto] items-center gap-3 border-b border-rule-soft px-4 py-2.5 last:border-b-0">
-      <TensorGlyph shape={layer.shape} max={maxSide} tint={colors.text.replace("text-", "bg-")} />
+      <TensorGlyph shape={layer.shape} max={maxSide} tint={`${colors.text} bg-current`} />
 
       <div className="min-w-0">
         <div className="flex items-center gap-1.5">
