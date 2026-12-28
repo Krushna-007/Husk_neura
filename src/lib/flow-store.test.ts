@@ -76,6 +76,16 @@ describe("undo and redo", () => {
     expect(store().edges).toHaveLength(0);
   });
 
+  it("keeps the measured size of layers that stay on the canvas", async () => {
+    await addChain();
+    store().onNodesChange([
+      { type: "dimensions", id: "a", dimensions: { width: 160, height: 40 } },
+    ]);
+    await deleteMiddle();
+    store().undo();
+    expect(store().nodes[0].measured).toEqual({ width: 160, height: 40 });
+  });
+
   it("does not record clicks and selection", async () => {
     await addChain();
     const { historyIndex } = store();

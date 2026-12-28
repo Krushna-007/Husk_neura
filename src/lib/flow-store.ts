@@ -104,6 +104,21 @@ const takeSnapshot = (nodes: Node[], edges: Edge[]): Snapshot =>
   );
 
 /**
+ * A snapshot ready to go back on the canvas. Layers that are still there keep
+ * their measured size; without it React Flow hides their edges to re-measure.
+ */
+const restoreSnapshot = (snapshot: Snapshot, currentNodes: Node[]): Snapshot => {
+  const measured = new Map(currentNodes.map((node) => [node.id, node.measured]));
+  return {
+    nodes: snapshot.nodes.map((node) => ({
+      ...node,
+      measured: measured.get(node.id) ?? node.measured,
+    })),
+    edges: snapshot.edges,
+  };
+};
+
+/**
  * One user action can reach the store as several updates: deleting a layer
  * removes its edges, then the layer. Waiting for the current task to finish
  * records them as a single step.
@@ -312,8 +327,10 @@ export const useFlowStore = create<FlowState>((set, get) => ({
     get().saveToHistory();
     const { history, historyIndex } = get();
     if (historyIndex > 0) {
-      const { nodes, edges } = history[historyIndex - 1];
-      set({ nodes, edges, historyIndex: historyIndex - 1 });
+      set({
+        ...restoreSnapshot(history[historyIndex - 1], get().nodes),
+        historyIndex: historyIndex - 1,
+      });
       scheduleShapeUpdate(() => get().updateShapeErrors());
     }
   },
@@ -322,8 +339,10 @@ export const useFlowStore = create<FlowState>((set, get) => ({
     get().saveToHistory();
     const { history, historyIndex } = get();
     if (historyIndex < history.length - 1) {
-      const { nodes, edges } = history[historyIndex + 1];
-      set({ nodes, edges, historyIndex: historyIndex + 1 });
+      set({
+        ...restoreSnapshot(history[historyIndex + 1], get().nodes),
+        historyIndex: historyIndex + 1,
+      });
       scheduleShapeUpdate(() => get().updateShapeErrors());
     }
   },
