@@ -225,8 +225,8 @@ export function AppHeader({
                   <DialogHeader>
                     <DialogTitle className="text-zinc-100">Clear All Blocks</DialogTitle>
                     <DialogDescription className="text-zinc-300">
-                      Are you sure you want to clear all blocks from the canvas? This
-                      action cannot be undone.
+                      Are you sure you want to clear all blocks from the canvas? You
+                      can bring them back with Undo.
                     </DialogDescription>
                   </DialogHeader>
                   <DialogFooter>

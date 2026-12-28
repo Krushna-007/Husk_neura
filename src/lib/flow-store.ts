@@ -18,6 +18,12 @@ import { parseGraphToDAG } from "./dag-parser";
 import { computeShapes } from "./shape-computation";
 import { getLayerDefinition } from "./layer-definitions";
 
+/** One undoable state of the canvas. */
+interface Snapshot {
+  nodes: Node[];
+  edges: Edge[];
+}
+
 /**
  * State interface for the flow editor store
  */
@@ -27,7 +33,7 @@ interface FlowState {
   edges: Edge[];
   
   // History management
-  history: Array<{ nodes: Node[]; edges: Edge[] }>;
+  history: Snapshot[];
   historyIndex: number;
 
   // Core state operations
@@ -63,9 +69,6 @@ interface FlowState {
   clearHistory: () => void;
   saveToHistory: () => void;
   initializeHistory: () => void;
-  
-  // Internal state
-  _isRestoringFromHistory: boolean;
 }
 
 /**
@@ -74,6 +77,47 @@ interface FlowState {
 const SHAPE_UPDATE_DEBOUNCE_MS = 100;
 const DEFAULT_INPUT_SHAPE = "(28, 28, 1)";
 const MAX_HISTORY_SIZE = 10;
+
+/**
+ * What counts as a change worth undoing. Selection, measured sizes and shape
+ * errors are derived or transient, so they are left out of the comparison.
+ */
+const fingerprint = ({ nodes, edges }: Snapshot): string =>
+  JSON.stringify([
+    nodes.map(({ id, type, position, data }) => [
+      id,
+      type,
+      position.x,
+      position.y,
+      data.type,
+      data.params,
+    ]),
+    edges.map(({ id, source, target }) => [id, source, target]),
+  ]);
+
+const takeSnapshot = (nodes: Node[], edges: Edge[]): Snapshot =>
+  JSON.parse(
+    JSON.stringify({
+      nodes: nodes.map((node) => ({ ...node, selected: false, dragging: false })),
+      edges: edges.map((edge) => ({ ...edge, selected: false })),
+    })
+  );
+
+/**
+ * One user action can reach the store as several updates: deleting a layer
+ * removes its edges, then the layer. Waiting for the current task to finish
+ * records them as a single step.
+ */
+let isHistoryQueued = false;
+
+const queueHistory = (saveFn: () => void) => {
+  if (isHistoryQueued) return;
+  isHistoryQueued = true;
+  queueMicrotask(() => {
+    // An undo in the meantime has already recorded this change.
+    if (isHistoryQueued) saveFn();
+  });
+};
 
 /**
  * Debouncing utility for shape error updates to prevent excessive computation
@@ -155,48 +199,41 @@ export const useFlowStore = create<FlowState>((set, get) => ({
   // Initial state
   nodes: [],
   edges: [],
-  history: [],
-  historyIndex: -1,
-  _isRestoringFromHistory: false,
+  history: [{ nodes: [], edges: [] }],
+  historyIndex: 0,
   
   // Copy-paste state
   copiedNodes: [],
   copiedEdges: [],
 
   // History management
+  // The entry at historyIndex always matches the canvas, so every change is
+  // recorded after it is applied.
   saveToHistory: () => {
-    const { nodes, edges, history, historyIndex, _isRestoringFromHistory } = get();
-    
-    // Don't save to history if we're currently restoring from history
-    if (_isRestoringFromHistory) return;
-    
-    const newHistoryEntry = { 
-      nodes: JSON.parse(JSON.stringify(nodes)), 
-      edges: JSON.parse(JSON.stringify(edges)) 
-    };
-    
-    // Remove any future history if we're not at the end
-    const newHistory = history.slice(0, historyIndex + 1);
-    newHistory.push(newHistoryEntry);
-    
-    // Limit history size
-    if (newHistory.length > MAX_HISTORY_SIZE) {
-      newHistory.shift();
-    } else {
-      set({ historyIndex: historyIndex + 1 });
-    }
-    
-    set({ history: newHistory });
+    isHistoryQueued = false;
+    const { nodes, edges, history, historyIndex } = get();
+
+    const snapshot = takeSnapshot(nodes, edges);
+    const current = history[historyIndex];
+    if (current && fingerprint(current) === fingerprint(snapshot)) return;
+
+    // A new change replaces anything that could have been redone.
+    const newHistory = [...history.slice(0, historyIndex + 1), snapshot].slice(
+      -MAX_HISTORY_SIZE
+    );
+    set({ history: newHistory, historyIndex: newHistory.length - 1 });
   },
 
   // Core state operations
   setNodes: (nodes: Node[]) => {
     set({ nodes });
+    queueHistory(get().saveToHistory);
     scheduleShapeUpdate(() => get().updateShapeErrors());
   },
 
   setEdges: (edges: Edge[]) => {
     set({ edges });
+    queueHistory(get().saveToHistory);
     scheduleShapeUpdate(() => get().updateShapeErrors());
   },
 
@@ -212,120 +249,82 @@ export const useFlowStore = create<FlowState>((set, get) => ({
 
   // React Flow event handlers
   onNodesChange: (changes: NodeChange[]) => {
-    // Save to history BEFORE applying changes for certain operations
-    const hasRemoveOrPositionEnd = changes.some(change => 
-      change.type === 'remove' || 
-      (change.type === 'position' && !change.dragging)
-    );
-    
-    if (hasRemoveOrPositionEnd && !get()._isRestoringFromHistory) {
-      get().saveToHistory();
-    }
-    
-    // Apply changes
     set({
       nodes: applyNodeChanges(changes, get().nodes),
     });
+
+    // Wait for a drag to end; ignore selection and measurement updates.
+    const isUndoable = changes.some(
+      (change) =>
+        change.type === "remove" ||
+        change.type === "replace" ||
+        (change.type === "position" && !change.dragging)
+    );
+    if (isUndoable) queueHistory(get().saveToHistory);
     scheduleShapeUpdate(() => get().updateShapeErrors());
   },
 
   onEdgesChange: (changes: EdgeChange[]) => {
-    // Save to history BEFORE applying edge deletions
-    const hasRemove = changes.some(change => change.type === 'remove');
-    
-    if (hasRemove && !get()._isRestoringFromHistory) {
-      get().saveToHistory();
-    }
-    
-    // Apply changes
     set({
       edges: applyEdgeChanges(changes, get().edges),
     });
+    if (changes.some((change) => change.type === "remove")) {
+      queueHistory(get().saveToHistory);
+    }
     scheduleShapeUpdate(() => get().updateShapeErrors());
   },
 
   onConnect: (connection: Connection) => {
-    // Save to history BEFORE creating new connection
-    if (!get()._isRestoringFromHistory) {
-      get().saveToHistory();
-    }
-    
     const edgeWithType = {
       ...connection,
       type: "smoothstep" as const,
       style: { strokeWidth: 2, stroke: "#6b7280" },
     };
-    
+
     set({
       edges: addEdge(edgeWithType, get().edges),
     });
+    queueHistory(get().saveToHistory);
     scheduleShapeUpdate(() => get().updateShapeErrors());
   },
 
   // User actions
   addNode: (node: Node) => {
-    // Apply the change first
     set({
       nodes: [...get().nodes, node],
     });
-    
-    // Save to history after making changes
-    if (!get()._isRestoringFromHistory) {
-      get().saveToHistory();
-    }
-    
+    queueHistory(get().saveToHistory);
     scheduleShapeUpdate(() => get().updateShapeErrors());
   },
 
   addNodesAndEdges: (newNodes: Node[], newEdges: Edge[]) => {
     const { nodes, edges } = get();
-    
-    // Apply the changes first
     set({
       nodes: [...nodes, ...newNodes],
       edges: [...edges, ...newEdges],
     });
-    
-    // Save to history after making changes
-    if (!get()._isRestoringFromHistory) {
-      get().saveToHistory();
-    }
-    
+    queueHistory(get().saveToHistory);
     scheduleShapeUpdate(() => get().updateShapeErrors());
   },
 
   // History operations
   undo: () => {
+    get().saveToHistory();
     const { history, historyIndex } = get();
     if (historyIndex > 0) {
-      const prevState = history[historyIndex - 1];
-      set({ 
-        _isRestoringFromHistory: true,
-        nodes: prevState.nodes, 
-        edges: prevState.edges, 
-        historyIndex: historyIndex - 1 
-      });
-      scheduleShapeUpdate(() => {
-        get().updateShapeErrors();
-        set({ _isRestoringFromHistory: false });
-      });
+      const { nodes, edges } = history[historyIndex - 1];
+      set({ nodes, edges, historyIndex: historyIndex - 1 });
+      scheduleShapeUpdate(() => get().updateShapeErrors());
     }
   },
 
   redo: () => {
+    get().saveToHistory();
     const { history, historyIndex } = get();
     if (historyIndex < history.length - 1) {
-      const nextState = history[historyIndex + 1];
-      set({ 
-        _isRestoringFromHistory: true,
-        nodes: nextState.nodes, 
-        edges: nextState.edges, 
-        historyIndex: historyIndex + 1 
-      });
-      scheduleShapeUpdate(() => {
-        get().updateShapeErrors();
-        set({ _isRestoringFromHistory: false });
-      });
+      const { nodes, edges } = history[historyIndex + 1];
+      set({ nodes, edges, historyIndex: historyIndex + 1 });
+      scheduleShapeUpdate(() => get().updateShapeErrors());
     }
   },
 
@@ -340,19 +339,13 @@ export const useFlowStore = create<FlowState>((set, get) => ({
   },
 
   clearHistory: () => {
-    set({ history: [], historyIndex: -1 });
+    const { nodes, edges } = get();
+    set({ history: [takeSnapshot(nodes, edges)], historyIndex: 0 });
   },
 
   initializeHistory: () => {
-    const { nodes, edges, history } = get();
-    // Only initialize if history is empty and we have no content
-    if (history.length === 0 && nodes.length === 0 && edges.length === 0) {
-      const initialEntry = { 
-        nodes: JSON.parse(JSON.stringify(nodes)), 
-        edges: JSON.parse(JSON.stringify(edges)) 
-      };
-      set({ history: [initialEntry], historyIndex: 0 });
-    }
+    // Start from the canvas as it is, unless there is history already.
+    if (get().history.length === 0) get().clearHistory();
   },
 
   // Copy-paste functionality
@@ -435,15 +428,11 @@ export const useFlowStore = create<FlowState>((set, get) => ({
     // Add the pasted nodes and edges
     set({ nodes: [...updatedExistingNodes, ...newNodes] });
     
-    // Save to history after pasting
-    if (!get()._isRestoringFromHistory) {
-      get().saveToHistory();
-    }
-    
     // Add edges if any
     if (newEdges.length > 0) {
       set({ edges: [...get().edges, ...newEdges] });
     }
+    queueHistory(get().saveToHistory);
     
     scheduleShapeUpdate(() => get().updateShapeErrors());
   },

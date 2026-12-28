@@ -26,8 +26,11 @@ export function UndoRedoControls({ className = "" }: UndoRedoControlsProps) {
       // Skip if in input field
       if (isInputField) return;
 
+      // Holding Shift reports an upper-case letter
+      const key = event.key.toLowerCase();
+
       // Ctrl+Z or Cmd+Z for undo
-      if ((event.ctrlKey || event.metaKey) && event.key === "z" && !event.shiftKey) {
+      if ((event.ctrlKey || event.metaKey) && key === "z" && !event.shiftKey) {
         event.preventDefault();
         if (canUndo()) {
           undo();
@@ -37,8 +40,8 @@ export function UndoRedoControls({ className = "" }: UndoRedoControlsProps) {
       // Ctrl+Shift+Z or Cmd+Shift+Z for redo
       // Also support Ctrl+Y or Cmd+Y for redo (common alternative)
       if (
-        ((event.ctrlKey || event.metaKey) && event.key === "z" && event.shiftKey) ||
-        ((event.ctrlKey || event.metaKey) && event.key === "y")
+        ((event.ctrlKey || event.metaKey) && key === "z" && event.shiftKey) ||
+        ((event.ctrlKey || event.metaKey) && key === "y")
       ) {
         event.preventDefault();
         if (canRedo()) {
