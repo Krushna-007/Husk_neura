@@ -17,11 +17,13 @@ import type {
 import { parseGraphToDAG } from "./dag-parser";
 import { computeShapes } from "./shape-computation";
 import { getLayerDefinition } from "./layer-definitions";
+import { DEFAULT_TRAINING, type Training } from "./training";
 
 /** One undoable state of the canvas. */
 interface Snapshot {
   nodes: Node[];
   edges: Edge[];
+  training: Training;
 }
 
 /**
@@ -31,6 +33,7 @@ interface FlowState {
   // Current state
   nodes: Node[];
   edges: Edge[];
+  training: Training;
   
   // History management
   history: Snapshot[];
@@ -41,6 +44,8 @@ interface FlowState {
   setEdges: (edges: Edge[]) => void;
   setNodesWithoutHistory: (nodes: Node[]) => void;
   setEdgesWithoutHistory: (edges: Edge[]) => void;
+  /** A preview shows while a slider moves and is not an undo step. */
+  setTraining: (training: Training, isPreview?: boolean) => void;
   
   // React Flow event handlers
   onNodesChange: (changes: NodeChange[]) => void;
@@ -76,13 +81,13 @@ interface FlowState {
  */
 const SHAPE_UPDATE_DEBOUNCE_MS = 100;
 const DEFAULT_INPUT_SHAPE = "(28, 28, 1)";
-const MAX_HISTORY_SIZE = 10;
+const MAX_HISTORY_SIZE = 50;
 
 /**
  * What counts as a change worth undoing. Selection, measured sizes and shape
  * errors are derived or transient, so they are left out of the comparison.
  */
-const fingerprint = ({ nodes, edges }: Snapshot): string =>
+const fingerprint = ({ nodes, edges, training }: Snapshot): string =>
   JSON.stringify([
     nodes.map(({ id, type, position, data }) => [
       id,
@@ -91,15 +96,19 @@ const fingerprint = ({ nodes, edges }: Snapshot): string =>
       position.y,
       data.type,
       data.params,
+      data.name,
+      data.off,
     ]),
     edges.map(({ id, source, target }) => [id, source, target]),
+    training,
   ]);
 
-const takeSnapshot = (nodes: Node[], edges: Edge[]): Snapshot =>
+const takeSnapshot = ({ nodes, edges, training }: Snapshot): Snapshot =>
   JSON.parse(
     JSON.stringify({
       nodes: nodes.map((node) => ({ ...node, selected: false, dragging: false })),
       edges: edges.map((edge) => ({ ...edge, selected: false })),
+      training,
     })
   );
 
@@ -115,6 +124,7 @@ const restoreSnapshot = (snapshot: Snapshot, currentNodes: Node[]): Snapshot => 
       measured: measured.get(node.id) ?? node.measured,
     })),
     edges: snapshot.edges,
+    training: snapshot.training,
   };
 };
 
@@ -214,7 +224,8 @@ export const useFlowStore = create<FlowState>((set, get) => ({
   // Initial state
   nodes: [],
   edges: [],
-  history: [{ nodes: [], edges: [] }],
+  training: DEFAULT_TRAINING,
+  history: [{ nodes: [], edges: [], training: DEFAULT_TRAINING }],
   historyIndex: 0,
   
   // Copy-paste state
@@ -226,9 +237,9 @@ export const useFlowStore = create<FlowState>((set, get) => ({
   // recorded after it is applied.
   saveToHistory: () => {
     isHistoryQueued = false;
-    const { nodes, edges, history, historyIndex } = get();
+    const { history, historyIndex } = get();
 
-    const snapshot = takeSnapshot(nodes, edges);
+    const snapshot = takeSnapshot(get());
     const current = history[historyIndex];
     if (current && fingerprint(current) === fingerprint(snapshot)) return;
 
@@ -260,6 +271,11 @@ export const useFlowStore = create<FlowState>((set, get) => ({
   setEdgesWithoutHistory: (edges: Edge[]) => {
     set({ edges });
     scheduleShapeUpdate(() => get().updateShapeErrors());
+  },
+
+  setTraining: (training, isPreview = false) => {
+    set({ training });
+    if (!isPreview) queueHistory(get().saveToHistory);
   },
 
   // React Flow event handlers
@@ -358,8 +374,7 @@ export const useFlowStore = create<FlowState>((set, get) => ({
   },
 
   clearHistory: () => {
-    const { nodes, edges } = get();
-    set({ history: [takeSnapshot(nodes, edges)], historyIndex: 0 });
+    set({ history: [takeSnapshot(get())], historyIndex: 0 });
   },
 
   initializeHistory: () => {

@@ -1,32 +1,33 @@
 /**
- * What people can do to the network, shared by the library, quick add, the
- * stage tools and the layer bar. Each action is one undo step.
+ * What people can do to the network, shared by the palette, quick add, the
+ * stage tools and the settings. Each action is one undo step.
  */
 import { useMemo } from "react";
-import { useReactFlow, type EdgeChange, type XYPosition } from "@xyflow/react";
+import { useReactFlow, type XYPosition } from "@xyflow/react";
 
+import type { LayerData } from "./dag-parser";
 import { useFlowStore } from "./flow-store";
 import {
   addLayer,
   connect,
   createLayer,
   createTemplate,
-  flowsDown,
+  flowsAcross,
   freeSpot,
   graphBounds,
   insertOnEdge,
-  keepMiddles,
-  setParams,
+  patchLayer,
   tidyGraph,
   type Graph,
 } from "./graph-edit";
+import type { Project } from "./project-file";
 
 const DURATION = 420;
 const MAX_ZOOM = 1.1;
-/** The smallest zoom at which a layer's caption is easy to read. */
-const READABLE_ZOOM = 0.8;
-/** Room for the status above, the layer bar below and air at the sides. */
-const INSET = { top: 64, bottom: 72, side: 36 };
+/** The smallest zoom at which a card is easy to read. */
+const READABLE_ZOOM = 0.85;
+/** Room for the status above, the tools below and air at the sides. */
+const INSET = { top: 72, bottom: 72, side: 32 };
 
 const stageSize = () => document.querySelector(".react-flow")?.getBoundingClientRect();
 
@@ -64,12 +65,9 @@ export function useGraphActions() {
         const fit = Math.min(MAX_ZOOM, room.width / bounds.width, room.height / bounds.height);
         const zoom = Math.max(fit, minZoom);
         const spare = Math.max(0, room.height - bounds.height * zoom);
-        const isWider = bounds.width * zoom > room.width + 1;
         void flow.setViewport(
           {
-            x: isWider
-              ? INSET.side - bounds.x * zoom
-              : stage.width / 2 - (bounds.x + bounds.width / 2) * zoom,
+            x: stage.width / 2 - (bounds.x + bounds.width / 2) * zoom,
             y: INSET.top + spare / 2 - bounds.y * zoom,
             zoom,
           },
@@ -103,9 +101,9 @@ export function useGraphActions() {
         }
       });
 
-    /** Files from before the stage ran left to right get the new layout. */
+    /** Files from when the stage ran left to right get the new layout. */
     const upright = (graph: Graph): Graph =>
-      flowsDown(graph) ? { ...graph, nodes: tidyGraph(graph) } : graph;
+      flowsAcross(graph) ? { ...graph, nodes: tidyGraph(graph) } : graph;
 
     return {
       showAll,
@@ -119,28 +117,32 @@ export function useGraphActions() {
       },
 
       /**
-       * Change a layer's settings. While a slider moves the change is a
-       * preview; letting go makes it one undo step.
+       * Change a layer. While a slider moves the change is a preview; letting
+       * go makes it one undo step.
        */
-      setParams(id: string, params: Record<string, unknown>, isPreview = false) {
+      patch(id: string, patch: Partial<LayerData>, isPreview = false) {
         const store = useFlowStore.getState();
-        const { nodes } = setParams(currentGraph(), id, params);
+        const { nodes } = patchLayer(currentGraph(), id, patch);
         if (isPreview) store.setNodesWithoutHistory(nodes);
         else store.setNodes(nodes);
       },
 
-      connect(source: string, target: string) {
-        applyGraph(connect(currentGraph(), source, target));
+      /** A copy of the chosen layers, beside them. */
+      duplicate(ids: string[]) {
+        const { nodes, copyNodes, pasteNodes } = useFlowStore.getState();
+        const chosen = nodes.filter(({ id }) => ids.includes(id));
+        if (chosen.length === 0) return;
+        const { x, y, width } = graphBounds({ nodes: chosen, edges: [] });
+        copyNodes(ids);
+        pasteNodes({ x: x + width + 40, y });
       },
 
-      /** Edge changes from the stage. A removed wire empties the pictures after it. */
-      changeEdges(changes: EdgeChange[]) {
-        const before = currentGraph();
-        const store = useFlowStore.getState();
-        store.onEdgesChange(changes);
-        if (changes.some(({ type }) => type === "remove")) {
-          store.setNodes(keepMiddles(before, currentGraph()).nodes);
-        }
+      remove(ids: string[]) {
+        void flow.deleteElements({ nodes: ids.map((id) => ({ id })) });
+      },
+
+      connect(source: string, target: string) {
+        applyGraph(connect(currentGraph(), source, target));
       },
 
       focusLayer(id: string) {
@@ -175,8 +177,9 @@ export function useGraphActions() {
         showAll();
       },
 
-      replace(graph: Graph) {
+      replace({ training, ...graph }: Project) {
         applyGraph(upright(graph));
+        useFlowStore.getState().setTraining(training);
         showStart();
       },
 

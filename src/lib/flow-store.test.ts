@@ -109,13 +109,13 @@ describe("undo and redo", () => {
   it("drops redo steps after a new change and caps the history", async () => {
     await addChain();
     store().undo();
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < 60; i++) {
       store().addNode(node(`n${i}`));
       await settle();
     }
     expect(store().canRedo()).toBe(false);
-    expect(store().history).toHaveLength(10);
+    expect(store().history).toHaveLength(50);
     store().undo();
-    expect(store().nodes).toHaveLength(14);
+    expect(store().nodes).toHaveLength(59);
   });
 });
