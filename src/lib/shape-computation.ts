@@ -3,7 +3,7 @@
  */
 
 import type { LayerObject } from "./dag-parser";
-import { getLayerDefinition } from "./layer-definitions";
+import { getLayerDefinition, getRepeatCount } from "./layer-definitions";
 import { parseShape } from "./utils";
 
 export interface ShapeError {
@@ -132,7 +132,11 @@ function computeLayerNodeShape(
   }
 
   // Compute output shape
-  const shape = layerDef.computeShape(inputShapes, node.params);
+  let shape = layerDef.computeShape(inputShapes, node.params);
+  const repeats = getRepeatCount(node.type, node.params);
+  for (let i = 1; shape && i < repeats; i++) {
+    shape = layerDef.computeShape([shape], node.params);
+  }
   if (!shape) {
     return { error: `Could not compute output shape for ${node.type}` };
   }
