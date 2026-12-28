@@ -27,8 +27,8 @@ const DURATION = 420;
 const MAX_ZOOM = 1.1;
 /** The smallest zoom at which a card is easy to read. */
 const READABLE_ZOOM = 0.85;
-/** Room for the status above, the tools below and air at the sides. */
-const INSET = { top: 72, bottom: 72, side: 32 };
+/** Room kept free around the network: the status sits at the top, the tools at the bottom. */
+const INSET = { top: 88, bottom: 72, side: 32 };
 
 const stageSize = () => document.querySelector(".react-flow")?.getBoundingClientRect();
 
