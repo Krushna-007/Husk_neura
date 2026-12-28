@@ -1,3 +1,5 @@
+/* Poligrapher Grotesk Bold, for page titles. */
+@font-face { font-family: "Poligrapher"; src: url("/fonts/Poligrapher-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 /* Geist and Geist Mono, variable weight, cut to Latin and the symbols in use. */
 @font-face { font-family: "Geist"; src: url("/fonts/Geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Geist Mono"; src: url("/fonts/GeistMono.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }

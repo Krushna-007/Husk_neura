@@ -40,6 +40,14 @@
   --kind-regularization: #f38ba0;
   --kind-sequence:       #c99bf0;
 
+  /* Posters: one flat colour for each museum object. Home and courses only. */
+  --color-on-poster: #17130f;
+  --poster-tomato:   #f2603f;
+  --poster-pink:     #f2a7bd;
+  --poster-sky:      #7db2f2;
+  --poster-marigold: #f3b53a;
+  --poster-mint:     #86cfae;
+
   /* Code */
   --code-keyword: #8fa6ff;
   --code-string:  #f2c46d;
