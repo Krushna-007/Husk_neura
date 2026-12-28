@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Neura launch film</title>
+<style>
+@font-face { font-family: Poligrapher; src: url(/fonts/Poligrapher-Bold.woff2); }
+@font-face { font-family: Geist; src: url(/fonts/Geist.woff2); font-weight: 100 900; }
+@font-face { font-family: "Geist Mono"; src: url(/fonts/GeistMono.woff2); font-weight: 100 900; }
+* { box-sizing: border-box; margin: 0; }
+html, body { background: #000; overflow: hidden; }
+#film { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: Geist; color: #17130f; }
+.scene { position: absolute; inset: 0; overflow: hidden; display: none; }
+.scene > *, .world > *, .abs { position: absolute; }
+.world { left: 0; top: 0; transform-origin: 0 0; }
+.title { font: 400 190px/0.96 Poligrapher; letter-spacing: -0.02em; white-space: nowrap; }
+.title span { display: inline-block; white-space: pre; }
+.rim { border-radius: 50%; border: 14px solid #17130f; }
+.mono { font-family: "Geist Mono"; }
+.card { overflow: hidden; border-radius: 10.2px; }
+.card img { display: block; width: 100%; height: 100%; }
+.sheet { background: #0c0d0f; border-radius: 26px; overflow: hidden; color: #eceae4; }
+.code { font: 400 30px/46px "Geist Mono"; white-space: pre; }
+.code i { font-style: normal; }
+.k { color: #8fa6ff; } .s { color: #f2c46d; } .n { color: #ff8f5a; } .c { color: #87888c; }
+img { display: block; }
+</style>
+</head>
+<body><div id="film"></div><script type="module" src="./film.ts"></script></body>
+</html>
