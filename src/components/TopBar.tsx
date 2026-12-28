@@ -18,7 +18,13 @@ export function TopBar({ page, children }: { page: Page; children?: ReactNode })
         <img src="/favicon_new.svg" alt="" className="size-6" />
         <span className={cn("text-[15px] font-medium leading-none", here && "max-md:sr-only")}>Neura</span>
       </a>
-      {here && <span className="ml-1.5 truncate text-[13px] md:hidden">{here.name}</span>}
+      {here && (
+        // A name that does not fit wraps out of sight, so it is whole or not there.
+        <span className="ml-1.5 flex h-5 min-w-0 flex-1 flex-wrap overflow-hidden text-[13px] leading-5 md:hidden">
+          <span className="h-5 w-px" />
+          <span className="whitespace-nowrap">{here.name}</span>
+        </span>
+      )}
       <nav aria-label="Places" className="ml-4 flex gap-1 max-md:hidden">
         {PLACES.map((place) => (
           <a
