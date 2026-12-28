@@ -8,6 +8,7 @@ import { LessonPanel } from "../components/LessonPanel";
 import { TopBar } from "../components/TopBar";
 import { Button } from "../components/ui/button";
 import { Icon } from "../components/ui/icon";
+import { pictureOf } from "../home/objects";
 import { COURSES, minutesOf, type Course } from "../lessons/courses";
 import { isOpen, lessonsDone, tasksLeft, useCourseStore } from "../lib/course-store";
 import { go, hrefOf, settle, useRoute } from "../lib/router";
@@ -44,11 +45,16 @@ export default function CoursesPage() {
     <div className="flex h-dvh flex-col bg-paper text-ink">
       <TopBar page="courses" />
       <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[880px] px-6 pb-16 pt-12 max-sm:px-4 max-sm:pt-8">
-          <h1 className="text-[32px] leading-10 tracking-[-0.02em]">Courses</h1>
-          <p className="mt-2 max-w-[56ch] text-[15px] leading-6 text-ink-2">
-            Read a little, build a little. Each task ticks itself when your network is right.
-          </p>
+        <header className="relative overflow-hidden bg-[var(--poster-pink)] text-on-poster">
+          <div className="mx-auto max-w-[880px] px-6 pb-16 pt-14 max-sm:px-4 max-sm:pb-40 max-sm:pt-9">
+            <h1 className="font-poster text-[clamp(44px,6vw,84px)] leading-[0.92]">Courses</h1>
+            <p className="mt-4 max-w-[38ch] text-[17px] leading-[26px]">
+              Read a little, build a little. Each task ticks itself when your network is right.
+            </p>
+            <img src={pictureOf("monkey")} alt="" className="pointer-events-none absolute -bottom-[230px] right-[max(16px,calc(50%-440px))] h-[480px] max-w-none max-sm:-bottom-[190px] max-sm:h-[330px]" />
+          </div>
+        </header>
+        <div className="mx-auto max-w-[880px] px-6 pb-16 pt-4 max-sm:px-4">
           {COURSES.map((course) => (
             <CourseCard key={course.id} course={course} />
           ))}
