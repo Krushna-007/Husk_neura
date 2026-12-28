@@ -15,3 +15,6 @@ Everything else is drawn from data:
 | Layer glyphs | `src/components/LayerGlyph.tsx` | One per layer type, showing what it does |
 | Shape glyphs | `src/components/ShapeGlyph.tsx` | How big the data is |
 | Activations | `src/lessons/digits` | The digits lesson, from trained weights |
+
+Launch film (`video/`): the same fonts and museum objects, and photographs of the app in `video/assets/ui`, made by
+`video/tools/capture.mjs`. Music: "Celtic Rumors", Approaching Nirvana.
