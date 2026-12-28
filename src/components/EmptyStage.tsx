@@ -24,7 +24,7 @@ export function EmptyStage() {
   return (
     <div className="absolute inset-0 overflow-y-auto">
       <div className="mx-auto flex min-h-full max-w-[680px] flex-col justify-center px-6 pb-24 pt-10">
-        <h1 className="text-[28px] leading-9 tracking-[-0.02em]">Start a network</h1>
+        <h1 className="font-poster text-[40px] leading-[44px]">Start a network</h1>
         <p className="mt-2 max-w-[52ch] text-[15px] leading-6 text-ink-2">
           Begin with the shape of your data, then add layers one after another. Or open a finished
           network and change it.
