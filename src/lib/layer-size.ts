@@ -9,7 +9,7 @@ export interface Size {
   height: number;
 }
 
-export const CARD_WIDTH = 256;
+export const CARD_WIDTH = 288;
 /** The name, and the shapes under it. */
 const HEAD_HEIGHT = 92;
 const SETTING_HEIGHT = 22;

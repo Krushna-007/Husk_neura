@@ -19,6 +19,9 @@ interface LayerNodeProps {
   data: LayerData & { hasShapeError?: boolean; shapeErrorMessage?: string };
 }
 
+/** Longer names are set smaller, so that every layer type fits. */
+const LONG_NAME = 16;
+
 const tight = (shape: number[]) => shape.join("×");
 
 export const LayerNode = memo(function LayerNode({ id, data, selected }: LayerNodeProps) {
@@ -58,7 +61,7 @@ export const LayerNode = memo(function LayerNode({ id, data, selected }: LayerNo
         <div className="flex items-start gap-2.5">
           <LayerGlyph type={type} />
           <div className="min-w-0 flex-1 pt-px">
-            <h3 className="truncate text-[15px] leading-5 text-ink" title={name ?? type}>
+            <h3 className={cn("truncate leading-5 text-ink", (name || type).length > LONG_NAME ? "text-[13px]" : "text-[15px]")} title={name ?? type}>
               {name || type}
               {repeats > 1 && <span className="ml-1.5 text-brand">×{repeats}</span>}
             </h3>
