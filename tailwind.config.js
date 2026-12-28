@@ -34,6 +34,7 @@ export default {
           'brand-wash': 'color-accent-wash',
           'brand-edge': 'color-accent-edge',
           'on-brand': 'color-on-accent',
+          'on-poster': 'color-on-poster',
           danger: 'color-danger',
           'on-danger': 'color-on-danger',
           warn: 'color-warn',

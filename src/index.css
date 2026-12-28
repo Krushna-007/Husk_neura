@@ -68,6 +68,13 @@
   .kind-ink  { color: var(--kind); }
   .kind-tile { color: var(--kind); background: color-mix(in oklab, var(--kind) 17%, var(--color-raised)); }
 
+  /* Page titles. Never below 28px. */
+  .font-poster { font-family: "Poligrapher", var(--font-body); font-weight: 700; letter-spacing: -0.03em; text-wrap: balance; }
+
+  /* A number typed into a filter, without the browser's own arrows. */
+  .bare-number { appearance: textfield; -moz-appearance: textfield; }
+  .bare-number::-webkit-inner-spin-button, .bare-number::-webkit-outer-spin-button { appearance: none; margin: 0; }
+
   /* A picture made of values: scaled up, never smoothed. */
   .pixels { display: block; image-rendering: pixelated; }
 }
@@ -129,3 +136,13 @@
 .lesson li { margin-top: 4px; }
 .lesson li::marker { color: var(--color-ink-faint); }
 .lesson strong { font-weight: 500; color: var(--color-ink); }
+
+/* The lens on the home page. Its place is --x and --y, set while it moves. Out of sight until then. */
+.lens-stage { --lens: clamp(88px, 10vw, 156px); --x: -9999px; --y: -9999px; }
+.lens-inside { clip-path: circle(calc(var(--lens) - 3px) at var(--x) var(--y)); }
+.lens-rim {
+  width: calc(var(--lens) * 2);
+  height: calc(var(--lens) * 2);
+  transform: translate(calc(var(--x) - var(--lens)), calc(var(--y) - var(--lens)));
+}
+.lens-stage:focus-visible .lens-rim { outline: 3px solid var(--color-ink); outline-offset: 0; }

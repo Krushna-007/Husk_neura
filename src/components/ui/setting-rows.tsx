@@ -16,7 +16,9 @@ const FIELD =
 /** Text that is saved when it is finished, not while half of it is typed. */
 function useDraft(value: string, commit: (text: string) => void) {
   const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
   return {
     value: draft,
     onChange: (event: { target: { value: string } }) => setDraft(event.target.value),

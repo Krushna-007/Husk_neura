@@ -21,6 +21,7 @@ import {
   type Graph,
 } from "./graph-edit";
 import type { Project } from "./project-file";
+import { note } from "./visits";
 
 const DURATION = 420;
 const MAX_ZOOM = 1.1;
@@ -166,6 +167,7 @@ export function useGraphActions() {
         const graph = currentGraph();
         const template = createTemplate(templateId, position ?? freeSpot(graph));
         if (!template) return;
+        note("opened template", templateId);
         useFlowStore.getState().addNodesAndEdges(template.nodes, template.edges);
         if (graph.nodes.length === 0) showStart();
         else showAll();

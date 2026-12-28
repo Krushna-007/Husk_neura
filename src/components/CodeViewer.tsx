@@ -8,6 +8,7 @@ import { codeTheme } from "../lib/code-theme";
 import { parseGraphToDAG } from "../lib/dag-parser";
 import { useFlowStore } from "../lib/flow-store";
 import { downloadFile } from "../lib/project-file";
+import { note } from "../lib/visits";
 import { useNetwork } from "./NetworkContext";
 import { Button } from "./ui/button";
 import { Icon } from "./ui/icon";
@@ -57,6 +58,7 @@ export function CodeViewer({ framework }: { framework: Framework }) {
   const handleCopy = () => {
     if (!code) return;
     setDone("copy");
+    note("copied code", framework);
     navigator.clipboard.writeText(code).catch(() => setDone("copy-failed"));
   };
 
@@ -64,6 +66,7 @@ export function CodeViewer({ framework }: { framework: Framework }) {
     if (!code) return;
     downloadFile("neura_model.py", code, "text/x-python");
     setDone("download");
+    note("downloaded code", framework);
   };
 
   return (

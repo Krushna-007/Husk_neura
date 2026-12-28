@@ -12,6 +12,7 @@ import { Stage, type Pick } from "../lessons/digits/Stage";
 import { STEPS, type Step } from "../lessons/digits/steps";
 import { Workings } from "../lessons/digits/Workings";
 import { go, useRoute } from "../lib/router";
+import { note } from "../lib/visits";
 
 const START = EXAMPLES[7];
 
@@ -49,7 +50,9 @@ export default function DigitsPage() {
     go("digits", next);
   }, []);
 
-  useEffect(() => visit(step), [step, visit]);
+  useEffect(() => {
+    visit(step);
+  }, [step, visit]);
 
   return (
     <div className="flex h-dvh flex-col bg-paper text-ink">
@@ -155,7 +158,10 @@ function Quiz({ step, quiz }: { step: number; quiz: Step["quiz"] }) {
               key={option}
               type="button"
               aria-pressed={isChosen}
-              onClick={() => answer(step, i)}
+              onClick={() => {
+                answer(step, i);
+                note("answered digits question", `step ${step}`);
+              }}
               className={cn(
                 "press flex w-full items-center justify-between gap-3 rounded-md bg-raised px-3 py-2.5 text-left text-sm leading-5 hover:bg-rule-soft",
                 isChosen && (isRight ? "outline outline-1 outline-success" : "outline outline-1 outline-danger")

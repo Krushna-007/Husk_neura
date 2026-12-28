@@ -33,6 +33,10 @@ Neura has three places:
 | **Handwritten digits** | A guided walk through one trained network |
 | **Courses** | Short lessons where you build as you read |
 
+### 🔍 **The lens**
+The home page starts with a museum object under a lens that runs a real 3 by 3 filter. Type other numbers and see
+what they find. The code is in `src/home` and `src/lib/kernel.ts`.
+
 ### 🎨 **Playground**
 Drag, drop, connect. It's like LEGO but for tensors.
 - **28 layer types**: Dense, convolution, pooling, LSTM, embedding, merge and more
@@ -41,6 +45,7 @@ Drag, drop, connect. It's like LEGO but for tensors.
 - **Training settings**: Optimizer, learning rate, loss, epochs, batch size, validation and early stopping
 - **Keras and PyTorch**: Both come with the network and a `train()` function
 - **Live shape checks**: Every card shows the shape coming in and going out, and says why two layers do not fit
+- **Several layers at once**: Hold Shift and drag, then duplicate, turn off or delete them together
 - **Quick add**: Press Cmd or Ctrl + K, or point at a wire, to add a layer
 
 ### ✍️ **Handwritten digits**
@@ -111,6 +116,24 @@ A dark, calm editor where colour says what kind of layer something is. The rules
 are in [design.md](design.md) and the colours in `src/styles/tokens.css`. The
 digit network is trained by `scripts/train-digits.py` and runs in the browser
 from `src/lessons/digits`.
+
+Pictures come from open museum collections. `research/image-sources.md` lists where to find more.
+
+---
+
+## 📈 Visitors and going online
+
+`./deploy.sh` tests, builds, keeps a copy of the version before and uploads the new one. `./deploy.sh --dry` only lists changes.
+
+The site counts its own visits: `src/lib/visits.ts` sends them and `public/stats` keeps them in a SQLite file beside the
+site. The page at `/stats/` shows visitors, sources, countries, pages, time and what people did. No cookies, no names, no
+addresses: the code for a visitor changes every day. Set its password once, on the server:
+
+```bash
+php ~/neura-huskml.maverickspectrum.com/stats/set-password.php
+```
+
+Give links you share a name to see them apart: `?utm_source=linkedin&utm_campaign=launch`.
 
 ---
 

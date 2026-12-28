@@ -1,0 +1,10 @@
+DirectoryIndex index.php
+Options -Indexes
+
+<FilesMatch "^(lib|set-password)\.php$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header unset Access-Control-Allow-Origin
+</IfModule>

@@ -1,6 +1,6 @@
 /** The wire between two layers. Pointing at it offers insert and remove. */
 import { memo, useState } from "react";
-import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath, useReactFlow, type EdgeProps } from "@xyflow/react";
+import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath, useReactFlow, useStore, type EdgeProps } from "@xyflow/react";
 
 import { cn } from "@/lib/utils";
 import { useUiStore } from "../lib/ui-store";
@@ -13,6 +13,10 @@ export const LayerEdge = memo(function LayerEdge({ id, selected, ...ends }: Edge
   const [isHovered, setIsHovered] = useState(false);
   const { deleteElements } = useReactFlow();
   const openQuickAdd = useUiStore((state) => state.openQuickAdd);
+  // The way in and out of a selected layer is lit too.
+  const isNearSelection = useStore(
+    ({ nodeLookup }) => Boolean(nodeLookup.get(ends.source)?.selected || nodeLookup.get(ends.target)?.selected)
+  );
   const [path, x, y] = getSmoothStepPath({ ...ends, borderRadius: 14 });
 
   const isActive = isHovered || selected;
@@ -25,7 +29,10 @@ export const LayerEdge = memo(function LayerEdge({ id, selected, ...ends }: Edge
     <>
       <BaseEdge
         path={path}
-        style={{ stroke: isActive ? "var(--color-accent)" : "var(--color-ink-faint)", strokeWidth: 1.5 }}
+        style={{
+          stroke: isActive ? "var(--color-accent)" : isNearSelection ? "var(--color-ink-2)" : "var(--color-ink-faint)",
+          strokeWidth: isActive || isNearSelection ? 2 : 1.5,
+        }}
       />
       <path {...hover} d={path} className="react-flow__edge-interaction" fill="none" strokeOpacity={0} strokeWidth={36} />
       <EdgeLabelRenderer>

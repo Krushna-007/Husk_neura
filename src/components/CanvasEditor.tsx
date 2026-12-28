@@ -19,6 +19,7 @@ import { useGraphActions } from "../lib/use-graph-actions";
 import { EmptyStage } from "./EmptyStage";
 import { LayerEdge } from "./LayerEdge";
 import { LayerNode } from "./LayerNode";
+import { SelectionBar } from "./SelectionBar";
 import { StageStatus } from "./StageStatus";
 import { StageTools } from "./StageTools";
 
@@ -104,6 +105,7 @@ export function CanvasEditor() {
         )}
       </ReactFlow>
       {nodes.length === 0 ? <EmptyStage /> : <StageStatus />}
+      <SelectionBar />
       <StageTools />
     </div>
   );

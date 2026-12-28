@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /stats/
+
+Sitemap: https://neura-huskml.maverickspectrum.com/sitemap.xml

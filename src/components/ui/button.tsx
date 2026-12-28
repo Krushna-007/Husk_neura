@@ -14,6 +14,8 @@ const buttonVariants = cva(
         outline: "bg-raised text-ink shadow-sm hover:bg-rule",
         secondary: "bg-rule-soft text-ink hover:bg-rule",
         ghost: "bg-transparent text-ink-muted hover:bg-raised hover:text-ink",
+        poster: "bg-on-poster text-ink hover:bg-raised",
+        posterQuiet: "bg-transparent text-on-poster ring-[1.5px] ring-inset ring-on-poster hover:bg-on-poster hover:text-ink",
         link: "text-brand underline-offset-4 hover:underline",
       },
       size: {
