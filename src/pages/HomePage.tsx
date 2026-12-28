@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 
 import { cn } from "@/lib/utils";
+import { Credit } from "../home/Credit";
 import { Poster } from "../home/Poster";
 import { pictureOf } from "../home/objects";
 import { NetworkPreview } from "../components/NetworkPreview";
@@ -40,6 +41,7 @@ export default function HomePage() {
           <Templates />
           <Colophon />
         </div>
+        <Credit />
       </main>
     </div>
   );
@@ -172,9 +174,9 @@ function Templates() {
 
 function Colophon() {
   return (
-    <footer className="mt-16 flex flex-wrap justify-between gap-x-10 gap-y-2 border-t border-rule-soft pt-5 text-[13px] leading-5 text-ink-muted">
+    <div className="mt-16 flex flex-wrap justify-between gap-x-10 gap-y-2 border-t border-rule-soft pt-5 text-[13px] leading-5 text-ink-muted">
       <p>Objects from The Cleveland Museum of Art and The Metropolitan Museum of Art.</p>
       <p>Your networks stay in this browser. Visits are counted without cookies.</p>
-    </footer>
+    </div>
   );
 }

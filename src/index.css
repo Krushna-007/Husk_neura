@@ -167,3 +167,14 @@
   transform: translate(calc(var(--x) - var(--lens)), calc(var(--y) - var(--lens)));
 }
 .lens-stage:focus-visible .lens-rim { outline: 3px solid var(--color-ink); outline-offset: 0; }
+
+/* The credit at the end of the home page has the same lens, sized by its own words. */
+.credit-stage { --lens: 0.62em; --x: -9999px; --y: -9999px; }
+/* A line of the ground around it, or it would grow into the dark letters. */
+.credit-stage .lens-rim { box-shadow: 0 0 0 0.035em var(--poster-sky); }
+.credit-link > span:first-child {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 100% 0.07em no-repeat;
+  padding-bottom: 0.04em;
+  transition: background-size var(--dur-slow) var(--ease-out);
+}
+.credit-link:hover > span:first-child { background-size: 100% 0.16em; }

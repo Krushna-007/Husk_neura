@@ -31,6 +31,9 @@ chooses the object, chooses the filter, or types other numbers. Choosing an obje
 
 Below it, one panel per place, each on its own flat colour with one object cropped by the edge: playground, the clockwork
 frog, because it is a machine built from parts; courses, the wooden monkey. The digits panel shows its live network.
+The page ends with a credit on the owl's sky blue. The same lens crosses "Made with curiosity" once and rests there; inside it
+are the real letters after the upright edges filter. It follows the pointer. The name links to the maker's LinkedIn.
+
 Text on a colour is always `--color-on-poster`. Posters are for the home page and the head of the courses page only.
 
 ## Playground
