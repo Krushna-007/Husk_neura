@@ -3926,25 +3926,3 @@ export function getMergeLayerImports(layers: LayerObject[]): string[] {
 
   return Array.from(mergeImports);
 }
-
-import { categories, getCategoryColorsByKey } from "./categories";
-
-/**
- * Get layer categories with their associated layers
- */
-export function getLayerCategories() {
-  return Object.entries(categories).map(([key, category]) => {
-    const colorClasses = getCategoryColorsByKey(key);
-    const layersByCategory = getLayersByCategory(key);
-
-    return {
-      name: category.name,
-      color: category.color,
-      bgColor: colorClasses.bg,
-      borderColor: colorClasses.border,
-      textColor: colorClasses.text,
-      description: category.description,
-      layerTypes: layersByCategory.map(({ type }: { type: string }) => type),
-    };
-  });
-}
