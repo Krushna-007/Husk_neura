@@ -1,79 +1,68 @@
-/* Hallmark · macrostructure: n/a (app-scope reskin) · theme: Husk Platinum
- * tone: premium-utilitarian · anchor hue: cool-blue (253°) · paper band: light (L 96%)
- * display style: grotesk-sans (Geist) · mono outlier: Departure Mono (retained identity)
- * sources studied: apple.com (paper/ink/pill), sarvam.ai (3-face system, restrained accent),
- *                  gumloop.com (light node-editor precedent), @xyflow/react default light theme
- * pre-emit critique: P5 H4 E5 S5 R5 V4
- */
-
+/* Neura tokens. Roles are described in design.md. */
 :root {
-  /* ---- Surfaces: a four-step ladder, not one flat white. ----
-   * The first pass put header, sidebar, right panel, cards and inputs all on
-   * #ffffff, so nothing sat above anything else and only hairlines implied
-   * structure. Each level below is a distinct material with a fixed job.
-   * Greys carry a little cool chroma (hue 255) so they read as chosen rather
-   * than dead; none of them is pure white or pure grey. */
-  --color-sunken:  oklch(84.5% 0.0135 255);  /* canvas well — deepest       */
-  --color-paper:   oklch(93.2% 0.0075 255);  /* recessed: inputs, chips     */
-  --color-chrome:  oklch(98.4% 0.0030 255);  /* header, sidebar, panels     */
-  --color-raised:  oklch(99.4% 0.0020 255);  /* cards, nodes, menus         */
+  color-scheme: dark;
 
-  /* Kept as aliases so existing markup keeps working. */
-  --color-paper-raised: var(--color-raised);
-  --color-paper-sunken: var(--color-sunken);
+  /* Surfaces, deepest first. The stage is the darkest thing on screen, so
+   * the activations are the brightest. */
+  --color-sunken: #08090a;
+  --color-paper:  #0c0d0f;
+  --color-chrome: #131416;
+  --color-raised: #1b1c1f;
 
-  /* ---- Ink ---- */
-  --color-ink:       oklch(22.0% 0.0120 265);
-  --color-ink-2:     oklch(34.0% 0.0110 265);
-  --color-ink-muted: oklch(48.5% 0.0120 265);
-  --color-ink-faint: oklch(51.0% 0.0130 265);
+  /* Ink */
+  --color-ink:       #eceae4;
+  --color-ink-2:     #c9c8c3;
+  --color-ink-muted: #9a9b9e;
+  --color-ink-faint: #87888c;
 
-  /* ---- Rules ---- */
-  --color-rule:      oklch(84.0% 0.0105 255);
-  --color-rule-soft: oklch(89.5% 0.0085 255);
-  --color-grid:      oklch(88.5% 0.0110 255);  /* canvas ruling */
+  /* Lines */
+  --color-rule:      #303236;
+  --color-rule-soft: #232427;
 
-  /* ---- Accent ---- */
-  --color-accent:       oklch(55.0% 0.190 253);
-  --color-accent-hover: oklch(64.0% 0.165 250);
-  --color-accent-wash:  oklch(95.8% 0.0260 253);  /* hover surface        */
-  --color-accent-edge:  oklch(83.0% 0.0700 253);  /* hover border         */
+  /* Accent: the bright end of the activation scale */
+  --color-accent:       #ffcf7a;
+  --color-accent-hover: #ffdd9e;
+  --color-on-accent:    #1d1608;
+  --color-accent-wash:  #2a241a;
+  --color-accent-edge:  #7d6840;
 
-  /* ---- Status ---- */
-  --color-danger:  oklch(55.0% 0.200 27);
-  --color-success: oklch(56.0% 0.140 150);
-  --color-warn:    oklch(70.0% 0.150 75);
+  /* Status */
+  --color-danger:    #ff7a66;
+  --color-on-danger: #220a05;
+  --color-success:   #7fd0a4;
+  --color-warn:      #ffb45c;
 
-  /* ---- Type ---- */
-  --font-display: "Geist", ui-sans-serif, -apple-system, system-ui, sans-serif;
-  --font-body:    "Geist", ui-sans-serif, -apple-system, system-ui, sans-serif;
-  --font-mono:    "Departure Mono", ui-monospace, SFMono-Regular, monospace;
+  /* The activation scale, quiet to loud. Kept in step with visual.ts. */
+  --heat-1: #2b216e;
+  --heat-2: #9c2878;
+  --heat-3: #f06042;
+  --heat-4: #ffc460;
+  --heat-5: #fff8d6;
 
-  /* Apple tracks display type negative; body stays neutral. */
-  --tracking-display: -0.022em;
-  --tracking-tight:   -0.011em;
-  --tracking-normal:  0em;
+  /* Code */
+  --code-keyword: #8fa6ff;
+  --code-string:  #f2c46d;
+  --code-number:  #ff8f5a;
+  --code-name:    #eceae4;
 
-  /* ---- Radii: Apple pill for actions, small radius for cards. ---- */
+  /* Elevation, only for things that float: an edge and a short drop */
+  --shadow-sm: 0 0 0 1px var(--color-rule);
+  --shadow-md: 0 0 0 1px var(--color-rule), 0 4px 8px -4px rgb(0 0 0 / 0.7);
+  --shadow-lg: 0 0 0 1px var(--color-rule), 0 12px 20px -8px rgb(0 0 0 / 0.8);
+
+  /* Type */
+  --font-body: "Geist", ui-sans-serif, -apple-system, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Radii */
   --radius-pill: 980px;
-  --radius-sm:   6px;
-  --radius-md:   10px;
-  --radius-lg:   14px;
+  --radius-sm:   4px;
+  --radius-md:   6px;
+  --radius-lg:   10px;
 
-  /* ---- Elevation: light-theme shadows are soft + low-alpha. ---- */
-  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.08), 0 1px 1px rgb(16 24 40 / 0.05);
-  --shadow-md: 0 4px 12px rgb(16 24 40 / 0.11), 0 1px 3px rgb(16 24 40 / 0.07);
-  --shadow-lg: 0 14px 34px rgb(16 24 40 / 0.14), 0 3px 9px rgb(16 24 40 / 0.07);
-
-  /* ---- Motion ---- */
-  --ease-out:    cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-in:     cubic-bezier(0.55, 0, 1, 0.45);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-fast: 120ms;
-  --dur-base: 200ms;
-  --dur-slow: 320ms;
-
-  /* ---- Spacing (4pt) ---- */
-  --space-2xs: 4px;  --space-xs: 8px;  --space-sm: 12px;
-  --space-md: 16px;  --space-lg: 24px; --space-xl: 32px; --space-2xl: 48px;
+  /* Motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-slow: 380ms;
 }

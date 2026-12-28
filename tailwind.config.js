@@ -1,97 +1,116 @@
 /** @type {import('tailwindcss').Config} */
 
-/* Husk Platinum — light theme.
- *
- * The app was authored dark, and its neutrals follow a strict convention:
- *   low  zinc numbers  = text      (text-zinc-100 … text-zinc-500)
- *   high zinc numbers  = surfaces  (bg-zinc-800/900, border-zinc-700/800)
- *
- * Rather than hand-editing ~250 utility strings, the zinc ramp itself is
- * inverted here and retuned to Apple's neutral scale. Every existing class
- * keeps its semantic meaning and flips to the light theme in one place.
- */
-const platinum = {
-  50:  '#FFFFFF',
-  100: '#1D1D1F', // primary ink   (was lightest text)
-  200: '#2C2C2E',
-  300: '#48484A', // secondary ink
-  400: '#6E6E73', // muted ink     (Apple secondary label)
-  500: '#8E8E93', // faint ink     (Apple tertiary label)
-  600: '#AEAEB2',
-  700: '#D5D8DE', // hairline rule
-  800: '#E4E7EC', // soft rule / chip surface
-  900: '#F2F4F7', // panel chrome
-  950: '#FCFDFE', // raised surface
+/** A theme variable that still accepts Tailwind's /opacity modifier. */
+const token = (value) => ({ opacityValue }) =>
+  opacityValue === undefined
+    ? value
+    : `color-mix(in srgb, ${value} calc(${opacityValue} * 100%), transparent)`;
+
+const tokens = (names) =>
+  Object.fromEntries(
+    Object.entries(names).map(([name, value]) => [name, token(`var(--${value})`)])
+  );
+
+/* Older components follow one convention: low zinc numbers are text, high
+ * numbers are surfaces. Mapping the ramp to tokens themes them all at once. */
+const neutral = tokens({
+  50: 'color-raised',
+  100: 'color-ink',
+  200: 'color-ink',
+  300: 'color-ink-2',
+  400: 'color-ink-muted',
+  500: 'color-ink-faint',
+  600: 'color-ink-faint',
+  700: 'color-rule',
+  800: 'color-rule-soft',
+  900: 'color-chrome',
+  950: 'color-raised',
+});
+
+/* The same for hues: 50 to 400 are tints of the panel, 500 up are readable text. */
+const hue = (color) => {
+  const tint = (share) => token(`color-mix(in oklab, ${color} ${share}%, var(--color-chrome))`);
+  const text = token(`color-mix(in oklab, ${color} 82%, var(--color-ink))`);
+  return {
+    50: tint(14), 100: tint(20), 200: tint(32), 300: tint(42), 400: tint(65),
+    500: text, 600: text, 700: text, 800: text, 900: text,
+  };
 };
 
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
       colors: {
-        zinc: platinum,
-        gray: platinum,     // a handful of components reach for gray-*
-        neutral: platinum,
+        zinc: neutral,
+        gray: neutral,
+        neutral,
+        red: hue('var(--color-danger)'),
+        orange: hue('var(--heat-3)'),
+        amber: hue('var(--color-warn)'),
+        yellow: hue('var(--color-warn)'),
+        green: hue('var(--color-success)'),
+        emerald: hue('var(--color-success)'),
+        teal: hue('var(--color-success)'),
+        cyan: hue('var(--heat-4)'),
+        blue: hue('var(--code-keyword)'),
+        indigo: hue('var(--code-keyword)'),
+        purple: hue('var(--heat-2)'),
+        rose: hue('var(--heat-2)'),
 
-        /* Brand tokens (Husk Platinum). */
-        paper:          'var(--color-paper)',
-        chrome:         'var(--color-chrome)',
-        raised:         'var(--color-raised)',
-        sunken:         'var(--color-sunken)',
-        'paper-raised': 'var(--color-raised)',
-        'paper-sunken': 'var(--color-sunken)',
-        ink:            'var(--color-ink)',
-        'ink-2':        'var(--color-ink-2)',
-        'ink-muted':    'var(--color-ink-muted)',
-        'ink-faint':    'var(--color-ink-faint)',
-        rule:           'var(--color-rule)',
-        'rule-soft':    'var(--color-rule-soft)',
-        brand:          'var(--color-accent)',
-        'brand-hover':  'var(--color-accent-hover)',
-        'brand-wash':   'var(--color-accent-wash)',
-        'brand-edge':   'var(--color-accent-edge)',
+        ...tokens({
+          paper: 'color-paper',
+          chrome: 'color-chrome',
+          raised: 'color-raised',
+          sunken: 'color-sunken',
+          'paper-raised': 'color-raised',
+          'paper-sunken': 'color-sunken',
+          ink: 'color-ink',
+          'ink-2': 'color-ink-2',
+          'ink-muted': 'color-ink-muted',
+          'ink-faint': 'color-ink-faint',
+          rule: 'color-rule',
+          'rule-soft': 'color-rule-soft',
+          brand: 'color-accent',
+          'brand-hover': 'color-accent-hover',
+          'brand-wash': 'color-accent-wash',
+          'brand-edge': 'color-accent-edge',
+          'on-brand': 'color-on-accent',
+          danger: 'color-danger',
+          'on-danger': 'color-on-danger',
+          warn: 'color-warn',
 
-        /* shadcn/ui primitives. These names were used across the ui/
-         * components but emitted NO css under Tailwind v3 (the @theme inline
-         * block in index.css is v4-only syntax). Wiring them here is what
-         * makes dialogs, popovers, selects and inputs actually themed. */
-        background:   'var(--background)',
-        foreground:   'var(--foreground)',
-        card:         'var(--card)',
-        'card-foreground':    'var(--card-foreground)',
-        popover:      'var(--popover)',
-        'popover-foreground': 'var(--popover-foreground)',
-        primary:      'var(--primary)',
-        'primary-foreground': 'var(--primary-foreground)',
-        secondary:    'var(--secondary)',
-        'secondary-foreground': 'var(--secondary-foreground)',
-        muted:        'var(--muted)',
-        'muted-foreground':   'var(--muted-foreground)',
-        accent:       'var(--accent)',
-        'accent-foreground':  'var(--accent-foreground)',
-        destructive:  'var(--destructive)',
-        'destructive-foreground': 'var(--destructive-foreground)',
-        border:       'var(--border)',
-        input:        'var(--input)',
-        ring:         'var(--ring)',
+          background: 'background',
+          foreground: 'foreground',
+          card: 'card',
+          'card-foreground': 'card-foreground',
+          popover: 'popover',
+          'popover-foreground': 'popover-foreground',
+          primary: 'primary',
+          'primary-foreground': 'primary-foreground',
+          secondary: 'secondary',
+          'secondary-foreground': 'secondary-foreground',
+          muted: 'muted',
+          'muted-foreground': 'muted-foreground',
+          accent: 'accent',
+          'accent-foreground': 'accent-foreground',
+          destructive: 'destructive',
+          'destructive-foreground': 'destructive-foreground',
+          border: 'border',
+          input: 'input',
+          ring: 'ring',
+        }),
       },
       fontFamily: {
-        sans:    ['Geist', 'ui-sans-serif', '-apple-system', 'system-ui', 'sans-serif'],
-        display: ['Geist', 'ui-sans-serif', '-apple-system', 'system-ui', 'sans-serif'],
-        mono:    ['Departure Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
-      },
-      letterSpacing: {
-        display: 'var(--tracking-display)',
-        tightish: 'var(--tracking-tight)',
+        sans: 'var(--font-body)',
+        display: 'var(--font-body)',
+        mono: 'var(--font-mono)',
       },
       borderRadius: {
         pill: 'var(--radius-pill)',
-        sm:   'var(--radius-sm)',
-        md:   'var(--radius-md)',
-        lg:   'var(--radius-lg)',
+        sm: 'var(--radius-sm)',
+        md: 'var(--radius-md)',
+        lg: 'var(--radius-lg)',
       },
       boxShadow: {
         sm: 'var(--shadow-sm)',
@@ -100,17 +119,6 @@ export default {
       },
       transitionTimingFunction: {
         'out-soft': 'var(--ease-out)',
-        'in-soft':  'var(--ease-in)',
-        'in-out-soft': 'var(--ease-in-out)',
-      },
-      animation: {
-        grid: "grid 15s linear infinite",
-      },
-      keyframes: {
-        grid: {
-          "0%": { transform: "translateY(-50%)" },
-          "100%": { transform: "translateY(0)" },
-        },
       },
     },
   },
