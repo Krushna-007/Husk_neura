@@ -7,6 +7,7 @@ import type { CourseTask } from "../lessons/courses";
 import { isTaskMet, meets, tasksLeft, useCourseStore } from "../lib/course-store";
 import { useFlowStore } from "../lib/flow-store";
 import { go } from "../lib/router";
+import { note } from "../lib/visits";
 import { Button } from "./ui/button";
 import { Icon } from "./ui/icon";
 
@@ -28,6 +29,7 @@ export function LessonPanel() {
       isTaskMet(task, nodes, edges)
     );
     completeTasks(met.map(({ id }) => id));
+    met.forEach(({ id }) => note("finished course task", id));
   }, [nodes, edges, lesson, active, completeTasks]);
 
   if (!active || !lesson) return null;

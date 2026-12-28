@@ -5,6 +5,7 @@ import { useFlowStore } from "../lib/flow-store";
 import { downloadFile, packProject, parseProject, serializeProject, unpackProject, type Project } from "../lib/project-file";
 import { hrefOf, settle, useRoute } from "../lib/router";
 import { useGraphActions } from "../lib/use-graph-actions";
+import { note } from "../lib/visits";
 import { TutorialGuide } from "./TutorialGuide";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
@@ -48,8 +49,10 @@ export function ProjectTools() {
     input.value = "";
   };
 
-  const handleExport = () =>
+  const handleExport = () => {
+    note("exported network");
     downloadFile(`neura-network-${Date.now()}.json`, serializeProject({ nodes, edges, training }), "application/json");
+  };
 
   return (
     <>
@@ -116,6 +119,7 @@ function ShareLink({ project }: { project: Project }) {
   const copy = () => {
     fieldRef.current?.select();
     setCopied("yes");
+    note("copied share link");
     navigator.clipboard.writeText(link).catch(() => setCopied("failed"));
   };
   return (
