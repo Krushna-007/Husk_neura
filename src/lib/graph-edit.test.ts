@@ -6,11 +6,10 @@ import {
   closesLoop,
   connect,
   createTemplate,
-  flowsDown,
+  flowsAcross,
   insertOnEdge,
   isTidy,
-  keepMiddles,
-  setParams,
+  patchLayer,
   tidyGraph,
   type Graph,
 } from "./graph-edit";
@@ -68,10 +67,10 @@ describe("addLayer", () => {
 describe("insertOnEdge", () => {
   it("splits the connection and moves what follows along", () => {
     const graph = build("Input", "Output");
-    const before = graph.nodes[1].position.x;
+    const before = graph.nodes[1].position.y;
     const next = insertOnEdge(graph, graph.edges[0].id, "Dense");
     expect(chain(next)).toEqual(["Input", "Dense", "Output"]);
-    expect(next.nodes[1].position.x).toBeGreaterThan(before);
+    expect(next.nodes[1].position.y).toBeGreaterThan(before);
   });
 });
 
@@ -86,10 +85,10 @@ describe("closesLoop", () => {
 });
 
 describe("tidyGraph", () => {
-  it("puts every layer to the right of the one that feeds it", () => {
+  it("puts every layer below the one that feeds it", () => {
     const graph = build("Input", "Dense", "Output");
     const nodes = graph.nodes.map((n) => ({ ...n, position: { x: 0, y: 0 } }));
-    const [a, b, c] = tidyGraph({ ...graph, nodes }).map((n) => n.position.x);
+    const [a, b, c] = tidyGraph({ ...graph, nodes }).map((n) => n.position.y);
     expect(a).toBeLessThan(b);
     expect(b).toBeLessThan(c);
   });
@@ -97,19 +96,21 @@ describe("tidyGraph", () => {
 
 describe("staying tidy", () => {
   it("keeps a network tidy while it is built and edited", () => {
-    const graph = build("Input", "Conv2D", "Flatten", "Dense", "Output");
+    const graph = build("Input", "MaxPool2D", "Flatten", "Dense", "Output");
     expect(isTidy(graph)).toBe(true);
-    const conv = graph.nodes.find((n) => typeOf(n) === "Conv2D")!;
-    const params = { ...(conv.data.params as object), filters: 2 };
-    const edited = setParams(graph, conv.id, params);
+    const pool = graph.nodes.find((n) => typeOf(n) === "MaxPool2D")!;
+    // A second row of settings makes the card taller.
+    const params = { ...(pool.data.params as object), strides: "(2,2)" };
+    const edited = patchLayer(graph, pool.id, { params });
     expect(isTidy(edited)).toBe(true);
-    expect(edited.nodes.at(-1)!.position.x).toBeLessThan(graph.nodes.at(-1)!.position.x);
+    expect(edited.nodes.at(-1)!.position.y).toBeGreaterThan(graph.nodes.at(-1)!.position.y);
   });
 
   it("leaves a network arranged by hand where it is", () => {
     const graph = build("Input", "Flatten", "Dense");
     const nodes = graph.nodes.map((n, i) => ({ ...n, position: { x: i * 400, y: i * 150 } }));
-    const [input, , dense] = setParams({ ...graph, nodes }, nodes[2].id, { units: 8 }).nodes;
+    const patch = { params: { units: 8 } };
+    const [input, , dense] = patchLayer({ ...graph, nodes }, nodes[2].id, patch).nodes;
     expect(input.position).toEqual({ x: 0, y: 0 });
     expect(dense.position.x).toBe(800);
   });
@@ -117,18 +118,18 @@ describe("staying tidy", () => {
   it("puts a removed wire back without moving anything", () => {
     const graph = build("Input", "Conv2D", "Flatten", "Output");
     const [{ source, target }, ...edges] = graph.edges;
-    const again = connect(keepMiddles(graph, { ...graph, edges }), source, target);
+    const again = connect({ ...graph, edges }, source, target);
     expect(again.edges).toHaveLength(3);
     expect(again.nodes).toEqual(graph.nodes);
     expect(connect(again, source, target)).toBe(again);
     expect(connect(again, target, source)).toBe(again);
   });
 
-  it("recognises files that were laid out top to bottom", () => {
+  it("recognises files that were laid out left to right", () => {
     const graph = build("Input", "Dense", "Output");
-    expect(flowsDown(graph)).toBe(false);
-    const nodes = graph.nodes.map((n, i) => ({ ...n, position: { x: 0, y: i * 150 } }));
-    expect(flowsDown({ ...graph, nodes })).toBe(true);
+    expect(flowsAcross(graph)).toBe(false);
+    const nodes = graph.nodes.map((n, i) => ({ ...n, position: { x: i * 300, y: 0 } }));
+    expect(flowsAcross({ ...graph, nodes })).toBe(true);
   });
 });
 
