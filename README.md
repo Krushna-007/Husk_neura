@@ -25,25 +25,33 @@ Let's be honest: Writing `model.add()` 47 times to prototype a CNN feels like wr
 
 ## ✨ Core Features
 
-### 🎨 **Visual Architecture Builder**
+Neura has three places:
+
+| Place | What it is for |
+|---|---|
+| **Playground** | Full control over a network, and the code for it |
+| **Handwritten digits** | A guided walk through one trained network |
+| **Courses** | Short lessons where you build as you read |
+
+### 🎨 **Playground**
 Drag, drop, connect. It's like LEGO but for tensors.
-- **50+ Layer Types**: Conv2D, LSTM, Attention—we've got 'em all
-- **Real-Time Code Gen**: See Python (Keras/TensorFlow) update as you design
-- **Smart Shape Inference**: We calculate output dimensions so you don't have to *(because math at 2 AM is nobody's friend)*
-
-### 🧠 **Intelligent Validation**
-- **Live Error Checking**: Trying to connect a `(32, 32, 3)` to a Dense layer expecting `(784,)`? We'll politely stop you.
-- **Layer Cheat Sheets**: Hover over any block to see what it actually does *(no PhD required)*
-
-### 🎭 **The Interface**
-- **Every layer shows its output**: A sample digit runs through your network and
-  each layer draws what it computes. The weights are random until you train
-- **Edit in place**: Move a slider and every layer after it redraws
+- **28 layer types**: Dense, convolution, pooling, LSTM, embedding, merge and more
+- **Every setting is editable**: Drag a row to change it, or click and type an exact value
+- **Name layers, turn them off, duplicate them**: The code follows
+- **Training settings**: Optimizer, learning rate, loss, epochs, batch size, validation and early stopping
+- **Keras and PyTorch**: Both come with the network and a `train()` function
+- **Live shape checks**: Every card shows the shape coming in and going out, and says why two layers do not fit
 - **Quick add**: Press Cmd or Ctrl + K, or point at a wire, to add a layer
-- **Readable by default**: Text colours meet WCAG AA on every surface
+
+### ✍️ **Handwritten digits**
+Draw a digit and follow it through a network that reads 99.05% of the 10,000 MNIST test digits correctly.
+- **Nine steps**: Pixels, filters, ReLU, pooling, combining patterns, flatten, dense, softmax and mistakes
+- **Real numbers**: Point anywhere to see the sum behind a value
+- **One question per step**, with an explanation
 
 ### 🔧 **Quality-of-Life Magic**
-- **Export to JSON**: Save your work, share with teammates
+- **Share a link**: The link holds the whole network, nothing is uploaded
+- **Export to JSON**: Save your work as a file
 - **Autosave**: Your network is still there when you come back
 - **Undo/Redo**: We all make mistakes (looking at you, accidental Dropout=0.99)
 - **Templates**: Pre-built architectures so you don't start from scratch
@@ -77,8 +85,8 @@ npm run dev
 
 ## 📖 How It Works
 
-1. **Click layers** in the library to chain them, or drag them onto the stage
-2. **Connect them** by dragging from the right side of one to the left of another
+1. **Click layers** in the palette to chain them, or drag them onto the stage
+2. **Connect them** by dragging from the dot under one to the dot above another
 3. **Watch the code** generate in real-time on the right
 4. **Copy & run** in your Jupyter notebook or Python script
 
@@ -91,33 +99,30 @@ npm run dev
 | Use Case | Description |
 |----------|-------------|
 | **Rapid Prototyping** | Test 5 different architectures in 10 minutes |
-| **Learning Tool** | Visualize how CNNs, RNNs, and Transformers connect |
+| **Learning Tool** | See how CNNs and RNNs fit together |
 | **Teaching** | Show students *why* dimensions matter |
 | **Debugging** | Spot shape mismatches before writing a single line of code |
-| **Documentation** | Export architecture diagrams for papers/presentations |
 
 ---
 
 ## 🎨 Design
 
-A dark editor where the network is the picture: everything that is not data
-stays quiet. The rules are in [design.md](design.md), the colours in
-`src/styles/tokens.css`, and the forward pass behind the pictures in
-`src/lib/activations`.
+A dark, calm editor where colour says what kind of layer something is. The rules
+are in [design.md](design.md) and the colours in `src/styles/tokens.css`. The
+digit network is trained by `scripts/train-digits.py` and runs in the browser
+from `src/lessons/digits`.
 
 ---
 
-## 🔬 Model Inspector
+## 🔬 Summary
 
-The right panel has two views: the generated code, and an inspector that shows
-what the architecture on the canvas actually costs.
+Next to the code is a summary that shows what the network on the stage costs.
 
 - Trainable parameters per layer, with the arithmetic shown — a Conv2D reads
   `5x5 x 32 x 64 + 64 bias`
 - Output shape and activation bytes per layer, from the same shape inference
   the canvas uses for validation, so the two cannot disagree
 - Model totals: parameters, weight storage and activation memory at float32
-- The output of each layer for the current sample
 
 Numbers are labelled with their provenance and nothing is invented: a layer
 type the module does not model reports "not modelled", and a layer that shape
@@ -133,7 +138,7 @@ parameters**, matching both the Keras and PyTorch models it generates.
 ## 🙏 Attribution
 
 - **Visual Concept Inspiration**: Shoutout to [blockdl.com](https://blockdl.com) for pioneering the drag-and-drop ML editor concept
-- **Icons**: [Lucide React](https://lucide.dev)
+- **Icons**: Rune Icons
 - **Graph Engine**: [React Flow](https://reactflow.dev)
 - **Vibes**: Countless cups of chai ☕
 

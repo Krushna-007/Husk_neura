@@ -1,6 +1,7 @@
-/** The stage: the network, left to right, with its status and tools. */
+/** The stage: the network, top to bottom, with its status and tools. */
 import { useCallback, useEffect, useRef, type DragEvent } from "react";
 import {
+  Background,
   MiniMap,
   ReactFlow,
   useReactFlow,
@@ -11,24 +12,24 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
+import { categoryOf } from "../lib/categories";
 import { useFlowStore } from "../lib/flow-store";
 import { closesLoop } from "../lib/graph-edit";
 import { useGraphActions } from "../lib/use-graph-actions";
-import { DeletableEdge } from "./DeletableEdge";
 import { EmptyStage } from "./EmptyStage";
-import { LayerBar } from "./LayerBar";
+import { LayerEdge } from "./LayerEdge";
 import { LayerNode } from "./LayerNode";
 import { StageStatus } from "./StageStatus";
 import { StageTools } from "./StageTools";
 
 const nodeTypes: NodeTypes = { layerNode: LayerNode };
-const edgeTypes: EdgeTypes = { smoothstep: DeletableEdge };
+const edgeTypes: EdgeTypes = { smoothstep: LayerEdge };
 
 /** Below this the whole network fits on screen and a map only adds clutter. */
 const MINIMAP_FROM = 12;
 
 export function CanvasEditor() {
-  const { nodes, edges, onNodesChange } = useFlowStore();
+  const { nodes, edges, onNodesChange, onEdgesChange } = useFlowStore();
   const { screenToFlowPosition, getViewport, setViewport } = useReactFlow();
   const stageRef = useRef<HTMLDivElement>(null);
   const actions = useGraphActions();
@@ -73,7 +74,7 @@ export function CanvasEditor() {
         nodes={nodes}
         edges={edges}
         onNodesChange={onNodesChange}
-        onEdgesChange={actions.changeEdges}
+        onEdgesChange={onEdgesChange}
         onConnect={({ source, target }) => actions.connect(source, target)}
         isValidConnection={isValidConnection}
         onDrop={handleDrop}
@@ -82,26 +83,28 @@ export function CanvasEditor() {
         edgeTypes={edgeTypes}
         onInit={actions.open}
         minZoom={0.2}
+        maxZoom={2}
         connectionRadius={36}
         deleteKeyCode={["Delete", "Backspace"]}
         multiSelectionKeyCode={["Control", "Meta"]}
         proOptions={{ hideAttribution: true }}
       >
+        <Background gap={24} size={1.5} color="var(--color-rule-soft)" />
         {nodes.length >= MINIMAP_FROM && (
           <MiniMap
-            position="top-right"
-            className="!mt-14 max-sm:hidden"
+            position="bottom-right"
+            className="max-lg:hidden"
             pannable
             zoomable
             ariaLabel="Map of the network"
-            nodeColor="var(--color-ink-faint)"
-            style={{ width: 176, height: 72 }}
+            nodeColor={(node) => categoryOf(String(node.data.type)).hue}
+            nodeBorderRadius={24}
+            style={{ width: 112, height: 168 }}
           />
         )}
       </ReactFlow>
       {nodes.length === 0 ? <EmptyStage /> : <StageStatus />}
       <StageTools />
-      <LayerBar />
     </div>
   );
 }

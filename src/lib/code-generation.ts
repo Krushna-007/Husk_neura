@@ -9,66 +9,19 @@ import {
   getMergeLayerImports,
   getLayerDefinition,
 } from "./layer-definitions";
-import {
-  generatePyTorchCode,
-  generatePyTorchTrainingCode,
-  type PyTorchCodeOptions,
-} from "./code-generation-pytorch";
+import { generatePyTorchCode } from "./code-generation-pytorch";
+import { kerasTraining, outputsOf } from "./code-generation-training";
+import type { Training } from "./training";
 
-interface Objective {
-  loss: string;
-  metric: string;
+/** Adds the name someone gave a layer. Repeats would share it, so they go without. */
+function withName(layer: LayerObject, code: string): string {
+  if (!layer.name || code.includes("\n") || !code.endsWith(")")) return code;
+  const separator = code.endsWith("()") ? "" : ", ";
+  return `${code.slice(0, -1)}${separator}name='${layer.name}')`;
 }
 
-const OBJECTIVES = {
-  multiclass: { loss: "categorical_crossentropy", metric: "accuracy" },
-  binary: { loss: "binary_crossentropy", metric: "accuracy" },
-  multilabel: { loss: "binary_crossentropy", metric: "binary_accuracy" },
-  regression: { loss: "mse", metric: "mae" },
-} satisfies Record<string, Objective>;
-
-/**
- * Picks the loss and metric that fit what the model's last layer produces.
- */
-function getObjective({ type, params }: LayerObject): Objective {
-  if (type === "Output") {
-    const outputType = String(params.outputType || "multiclass");
-    return OBJECTIVES[outputType as keyof typeof OBJECTIVES] ?? OBJECTIVES.multiclass;
-  }
-
-  // No Output layer: go by the activation the network ends with.
-  switch (String(params.activation_function ?? params.activation ?? "linear")) {
-    case "softmax":
-      return OBJECTIVES.multiclass;
-    case "sigmoid":
-      return Number(params.units) === 1 ? OBJECTIVES.binary : OBJECTIVES.multilabel;
-    default:
-      return OBJECTIVES.regression;
-  }
-}
-
-/**
- * Compilation and summary code for both Sequential and Functional API.
- * Models with several outputs get one loss and metric per output.
- */
-function getCompilationCode(outputLayers: LayerObject[]): string[] {
-  const objectives = outputLayers.map(getObjective);
-  const losses = objectives.map(({ loss }) => `'${loss}'`);
-  const metrics = objectives.map(({ metric }) => `['${metric}']`);
-
-  return [
-    "",
-    "# Compile the model",
-    "model.compile(",
-    "    optimizer='adam',",
-    `    loss=${losses.length === 1 ? losses[0] : `[${losses.join(", ")}]`},`,
-    `    metrics=${metrics.length === 1 ? metrics[0] : `[${metrics.join(", ")}]`}`,
-    ")",
-    "",
-    "# Display model summary",
-    "model.summary()",
-  ];
-}
+const layerCodeOf = (layer: LayerObject) =>
+  withName(layer, generateLayerCode(layer.type, layer.params));
 
 /**
  * Helper function to format layer code for Sequential API
@@ -102,7 +55,7 @@ function formatSequentialLayer(
 /**
  * Generates Keras Sequential model code from ordered layers
  */
-export function generateKerasCode(layers: LayerObject[]): string {
+export function generateKerasCode(layers: LayerObject[], training?: Training): string {
   if (layers.length === 0) {
     return "# No layers to generate code for";
   }
@@ -130,7 +83,7 @@ export function generateKerasCode(layers: LayerObject[]): string {
 
   // Process each layer
   layers.forEach((layer, index) => {
-    const layerCode = generateLayerCode(layer.type, layer.params);
+    const layerCode = layerCodeOf(layer);
     if (!layerCode) return;
 
     const isLastLayer = index === layers.length - 1;
@@ -140,7 +93,7 @@ export function generateKerasCode(layers: LayerObject[]): string {
 
   modelLines.push("])");
 
-  return [...imports, ...modelLines, ...getCompilationCode(layers.slice(-1))].join("\n");
+  return [...imports, ...modelLines, ...kerasTraining(layers.slice(-1), training)].join("\n");
 }
 
 /**
@@ -153,7 +106,7 @@ function processLayer(
   layerVariables: Map<string, string>
 ): void {
   const { id, varName } = layer;
-  const layerCode = generateLayerCode(layer.type, layer.params);
+  const layerCode = layerCodeOf(layer);
 
   if (!layerCode) {
     codeLines.push(`# Error: Could not generate code for ${layer.type}`);
@@ -324,7 +277,8 @@ async function computeInputShape(
  * Generates Keras Functional API code for complex DAG structures
  */
 export async function generateFunctionalKerasCode(
-  dagResult: DAGResult
+  dagResult: DAGResult,
+  training?: Training
 ): Promise<string> {
   if (!dagResult.isValid || dagResult.orderedNodes.length === 0) {
     return "# Invalid DAG structure - cannot generate code";
@@ -358,7 +312,7 @@ export async function generateFunctionalKerasCode(
 
     if (type === "Input") {
       const shape = await computeInputShape(params);
-      codeLines.push(`${varName} = Input(shape=${shape})`);
+      codeLines.push(`${varName} = ${withName(layer, `Input(shape=${shape})`)}`);
       layerVariables.set(id, varName);
     } else {
       const inputNodes = findInputNodes(id, edgeMap, layerVariables);
@@ -383,36 +337,30 @@ export async function generateFunctionalKerasCode(
 
   codeLines.push(`model = Model(inputs=${inputs}, outputs=${outputs})`);
 
-  const outputLayers = orderedNodes.filter(
-    ({ id }) => (edgeMap.get(id) ?? []).length === 0
+  return [...codeLines, ...kerasTraining(outputsOf(dagResult), training)].join("\n");
+}
+
+/** Sequential can only say one straight line from one input to one output. */
+function needsFunctional({ orderedNodes, edgeMap }: DAGResult): boolean {
+  const count = (type: string) => orderedNodes.filter((node) => node.type === type).length;
+  return (
+    count("Input") > 1 ||
+    count("Output") > 1 ||
+    count("Merge") > 0 ||
+    [...edgeMap.values()].some((targets) => targets.length > 1)
   );
-  return [...codeLines, ...getCompilationCode(outputLayers)].join("\n");
 }
 
-// ============================================================================
-// PYTORCH CODE GENERATION EXPORTS
-// ============================================================================
+export type Framework = "keras" | "pytorch";
 
-/**
- * Generate PyTorch code from DAG result
- */
-export async function generatePyTorchCodeFromDAG(
-  dagResult: DAGResult,
-  options: PyTorchCodeOptions = {}
+/** The Python for a network, with how it will be trained. */
+export async function generateCode(
+  dag: DAGResult,
+  framework: Framework,
+  training?: Training
 ): Promise<string> {
-  return generatePyTorchCode(dagResult, options);
+  if (framework === "pytorch") return generatePyTorchCode(dag, training);
+  return needsFunctional(dag)
+    ? generateFunctionalKerasCode(dag, training)
+    : generateKerasCode(dag.orderedNodes, training);
 }
-
-/**
- * Generate PyTorch code with training loop
- */
-export async function generatePyTorchCodeWithTraining(
-  dagResult: DAGResult,
-  options: PyTorchCodeOptions = {}
-): Promise<string> {
-  const modelCode = generatePyTorchCode(dagResult, options);
-  return generatePyTorchTrainingCode(modelCode, options);
-}
-
-// Re-export PyTorch utilities for external use
-export { generatePyTorchCode, generatePyTorchTrainingCode, type PyTorchCodeOptions } from "./code-generation-pytorch";

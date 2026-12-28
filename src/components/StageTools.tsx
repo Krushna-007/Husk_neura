@@ -46,6 +46,7 @@ export function StageTools() {
       },
       "mod+v": paste,
       "mod+a": () => flow.setNodes((all) => all.map((n) => ({ ...n, selected: true }))),
+      "mod+d": () => actions.duplicate(store().nodes.filter((n) => n.selected).map((n) => n.id)),
       "shift+t": () => actions.tidy(),
       "shift+f": () => actions.showAll(),
     };
@@ -53,7 +54,7 @@ export function StageTools() {
   useShortcuts(shortcuts);
 
   return (
-    <div role="toolbar" aria-label="Stage tools" className="absolute right-2 top-2 flex items-center">
+    <div role="toolbar" aria-label="Stage tools" className="absolute bottom-4 left-1/2 z-[5] flex -translate-x-1/2 items-center rounded-lg bg-chrome p-1 shadow-md">
       <ToolButton icon="rotate-ccw" label="Undo" keys="mod+z" onClick={undo} disabled={!canUndo()} />
       <ToolButton icon="rotate-cw" label="Redo" keys="mod+shift+z" onClick={redo} disabled={!canRedo()} />
       <ToolButton icon="layout-grid" label="Tidy up" keys="shift+t" onClick={actions.tidy} disabled={isEmpty} />

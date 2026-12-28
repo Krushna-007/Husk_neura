@@ -8,14 +8,14 @@
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
-import { heatColor } from "../lib/activations/visual";
+import { kindStyle } from "../lib/categories";
 import { formatBytes, formatCount, type LayerMetrics } from "../lib/model-metrics";
 import { useGraphActions } from "../lib/use-graph-actions";
-import { Thumbnail } from "./LayerThumbnail";
+import { LayerGlyph } from "./LayerGlyph";
 import { useNetwork } from "./NetworkContext";
 
 export function ModelInspector() {
-  const { metrics, status, activations } = useNetwork();
+  const { metrics, status } = useNetwork();
   const { focusLayer } = useGraphActions();
   const [activeId, setActiveId] = useState<string | null>(null);
 
@@ -37,7 +37,6 @@ export function ModelInspector() {
   const { layers, totalParams, totalIsComplete, unmodelledTypes, unresolvedCount } = metrics;
   const active = layers.find(({ id }) => id === activeId);
   const parts = layers.filter(({ params }) => params);
-  const largest = Math.max(1, ...parts.map(({ params }) => params ?? 0));
   const share = active?.params && totalParams > 0 ? (active.params / totalParams) * 100 : 0;
   const hover = (layer: LayerMetrics) => ({
     onMouseEnter: () => setActiveId(layer.id),
@@ -48,7 +47,7 @@ export function ModelInspector() {
     <div className="flex h-full flex-col">
       <header className="border-b border-rule-soft p-4">
         <p className="text-sm text-ink-muted">{active ? active.type : "Trainable parameters"}</p>
-        <p className="mt-1 text-[40px] font-medium leading-none tracking-[-0.03em] tabular-nums">
+        <p className="mt-1 text-[32px] font-medium leading-none tracking-[-0.03em] tabular-nums">
           {active ? formatParams(active) : formatCount(totalParams)}
           {!active && !totalIsComplete && <span className="text-warn">+</span>}
         </p>
@@ -72,10 +71,10 @@ export function ModelInspector() {
                 onBlur={() => setActiveId(null)}
                 onClick={() => focusLayer(layer.id)}
                 className={cn(
-                  "min-w-[4px] transition-opacity duration-150",
+                  "min-w-[4px] rounded-[2px] transition-opacity duration-150",
                   active && active.id !== layer.id && "opacity-35"
                 )}
-                style={{ flex: `${layer.params} 1 0`, background: heatColor(0.3 + 0.55 * Math.sqrt((layer.params ?? 0) / largest)) }}
+                style={{ ...kindStyle(layer.type), flex: `${layer.params} 1 0`, background: "var(--kind)" }}
               />
             ))}
           </div>
@@ -106,7 +105,7 @@ export function ModelInspector() {
                 active?.id === layer.id && "bg-raised"
               )}
             >
-              <Thumbnail tensor={activations.get(layer.id)} size={36} />
+              <LayerGlyph type={layer.type} />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium leading-tight">{layer.type}</span>
                 <span className="mt-0.5 block truncate font-mono text-xs text-ink-muted">

@@ -64,26 +64,12 @@
   .press { transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
   .press:active { transform: scale(0.97); }
 
+  /* Colour by kind of layer, from the --kind set around it. */
+  .kind-ink  { color: var(--kind); }
+  .kind-tile { color: var(--kind); background: color-mix(in oklab, var(--kind) 17%, var(--color-raised)); }
+
   /* A picture made of values: scaled up, never smoothed. */
   .pixels { display: block; image-rendering: pixelated; }
-
-  /* A slider that shows how far along its range it is. */
-  .slider { appearance: none; height: 20px; background: transparent; cursor: ew-resize; }
-  .slider::-webkit-slider-runnable-track {
-    height: 2px;
-    background: linear-gradient(to right, var(--color-accent) var(--fill, 0%), var(--color-rule) var(--fill, 0%));
-  }
-  .slider::-moz-range-track { height: 2px; background: var(--color-rule); }
-  .slider::-moz-range-progress { height: 2px; background: var(--color-accent); }
-  .slider::-webkit-slider-thumb {
-    appearance: none;
-    width: 8px;
-    height: 16px;
-    margin-top: -7px;
-    border-radius: 2px;
-    background: var(--color-ink);
-  }
-  .slider::-moz-range-thumb { width: 8px; height: 16px; border: none; border-radius: 2px; background: var(--color-ink); }
 }
 
 @layer utilities {
@@ -120,19 +106,26 @@
 .react-flow__node { outline: none; }
 .react-flow__minimap { border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-md); }
 
-/* A port is a small tab beside a picture, with a large place to grab. */
+/* A port is a dot on the edge of a card, with a large place to grab. */
 .react-flow__handle.port {
-  width: 5px;
-  height: 22px;
-  border: none;
-  border-radius: 1px;
-  background: var(--color-rule);
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--color-paper);
+  background: var(--color-ink-faint);
   transition: background-color var(--dur-fast) var(--ease-out), scale var(--dur-fast) var(--ease-out);
 }
-.react-flow__handle.port.source { right: -7px; }
-.react-flow__handle.port.target { left: -7px; }
-.react-flow__node:hover .port { background: var(--color-ink-faint); }
-.react-flow__handle.port::after { content: ""; position: absolute; inset: -14px -16px; }
+.react-flow__handle.port::after { content: ""; position: absolute; inset: -7px -28px; }
 .react-flow__node .react-flow__handle.port:hover,
 .react-flow__handle.port.connectingfrom,
-.react-flow__handle.port.valid { background: var(--color-accent); scale: 1.3; }
+.react-flow__handle.port.valid { background: var(--color-accent); scale: 1.35; }
+
+/* A lesson, written in Markdown. */
+.lesson { font-size: 14px; line-height: 23px; color: var(--color-ink-2); overflow-wrap: anywhere; }
+.lesson > * { margin-top: 12px; }
+.lesson h1 { margin-top: 20px; font-size: 20px; line-height: 27px; color: var(--color-ink); }
+.lesson h2 { margin-top: 28px; font-size: 16px; line-height: 23px; color: var(--color-ink); }
+.lesson ul { list-style: disc; padding-left: 18px; }
+.lesson ol { list-style: decimal; padding-left: 20px; }
+.lesson li { margin-top: 4px; }
+.lesson li::marker { color: var(--color-ink-faint); }
+.lesson strong { font-weight: 500; color: var(--color-ink); }

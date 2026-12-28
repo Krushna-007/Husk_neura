@@ -4,7 +4,7 @@
  */
 import type { Edge, Node } from "@xyflow/react";
 
-import { parseGraphToDAG } from "./dag-parser";
+import { activeGraph, parseGraphToDAG, type LayerData } from "./dag-parser";
 import { getLayerDefinition } from "./layer-definitions";
 import { computeModelMetrics, formatCount, type ModelMetrics } from "./model-metrics";
 import { computeShapes } from "./shape-computation";
@@ -23,6 +23,8 @@ export interface NetworkStatus {
 
 export interface Network {
   shapes: Map<string, number[]>;
+  /** The shapes arriving at each layer. */
+  inputs: Map<string, number[][]>;
   metrics: ModelMetrics | null;
   /** Layers that still miss a connection. */
   loose: Set<string>;
@@ -31,7 +33,9 @@ export interface Network {
 
 const DEFAULT_INPUT_SHAPE = "28,28,1";
 
-const typeOf = (node: Node) => (node.data as { type: string }).type;
+const typeOf = (node: Node) => (node.data as LayerData).type;
+/** The name someone gave a layer, or its type. */
+const nameOf = (node: Node) => (node.data as LayerData).name?.trim() || typeOf(node);
 
 function inputShapeOf(nodes: Node[]): string {
   const input = nodes.find((node) => typeOf(node) === "Input");
@@ -40,9 +44,10 @@ function inputShapeOf(nodes: Node[]): string {
   return shape ? shape.join(",") : DEFAULT_INPUT_SHAPE;
 }
 
-export function analyseNetwork(nodes: Node[], edges: Edge[]): Network {
+export function analyseNetwork(allNodes: Node[], allEdges: Edge[]): Network {
+  const { nodes, edges } = activeGraph(allNodes, allEdges);
   const loose = new Set<string>();
-  const network: Omit<Network, "status"> = { shapes: new Map(), metrics: null, loose };
+  const network: Omit<Network, "status"> = { shapes: new Map(), inputs: new Map(), metrics: null, loose };
 
   if (nodes.length === 0) {
     return {
@@ -67,6 +72,11 @@ export function analyseNetwork(nodes: Node[], edges: Edge[]): Network {
   network.shapes = nodeShapes;
   network.metrics = computeModelMetrics(dag.orderedNodes, dag.edgeMap, nodeShapes);
 
+  for (const { source, target } of edges) {
+    const shape = nodeShapes.get(source);
+    if (shape) network.inputs.set(target, [...(network.inputs.get(target) ?? []), shape]);
+  }
+
   const fed = new Set(edges.map((edge) => edge.target));
   const feeding = new Set(edges.map((edge) => edge.source));
   const unfed = nodes.filter((node) => typeOf(node) !== "Input" && !fed.has(node.id));
@@ -84,8 +94,8 @@ export function analyseNetwork(nodes: Node[], edges: Edge[]): Network {
     if (unfed.length > 0) {
       return {
         phase: "building",
-        title: `Connect ${typeOf(unfed[0])}`,
-        detail: "Drag from the right side of a layer to the left side of this one.",
+        title: `Connect ${nameOf(unfed[0])}`,
+        detail: "Drag from the bottom of a layer to the top of this one.",
         nodeId: unfed[0].id,
       };
     }
@@ -93,7 +103,7 @@ export function analyseNetwork(nodes: Node[], edges: Edge[]): Network {
       const node = nodes.find(({ id }) => id === errors[0].nodeId);
       return {
         phase: "error",
-        title: node ? `${typeOf(node)} does not fit` : "The input shape is not valid",
+        title: node ? `${nameOf(node)} does not fit` : "The input shape is not valid",
         detail: errors[0].message,
         nodeId: node?.id,
       };
@@ -110,7 +120,7 @@ export function analyseNetwork(nodes: Node[], edges: Edge[]): Network {
     if (dangling) {
       return {
         phase: "building",
-        title: `${typeOf(dangling)} leads nowhere`,
+        title: `${nameOf(dangling)} leads nowhere`,
         detail: "Connect it to the next layer.",
         nodeId: dangling.id,
       };

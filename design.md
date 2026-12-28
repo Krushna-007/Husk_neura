@@ -1,50 +1,70 @@
 # Neura design
 
-Locked before the UI was rebuilt. Change this file first, then the code.
+Change this file first, then the code.
 
 ## Genre
-A product app: a dark editor where the network is the picture. Everything that is not data stays quiet.
+A product app for people learning and building neural networks. Dark and calm, with colour that means something.
 
-## The idea
-Every layer shows what it computes. A sample goes in on the left and its real activations appear in each
-layer, so the picture changes when the network does. Nothing on the stage is decoration: if it glows, it is a value.
-Weights are random and seeded, and the interface says "untrained" wherever that matters.
+## Structure
+| Place | Address | Job |
+|---|---|---|
+| Home | `#/` | Choose what to do, or carry on |
+| Playground | `#/playground` | Full control over a network, and the code for it |
+| Handwritten digits | `#/digits` | A guided look inside one trained network |
+| Courses | `#/courses` | Lessons that end in a network the student built |
 
-## Shell
-- Top bar, 48px: project actions.
-- Stage: the network, left to right. Status at the top left, view tools at the top right.
-- Layer bar: the settings of the selected layer, floating at the bottom of the stage. Always in the same place.
-- Library strip along the bottom, 132px: layers and templates.
-- Right panel, 380px: code and Inspector.
-- Panels are split by 1px lines, not floated as cards. Below 1024px the right panel lies over the stage.
+Each place has its own picture language. The playground draws **shapes**: what size the data is. The digits lesson draws
+**activations**: what the values are. They are never mixed on one screen.
 
-## Drawing outputs
-| Output | Drawn as |
-|---|---|
-| Image (height, width, channels) | One picture per channel, up to 32, eight to a column |
-| Sequence (steps, features) | A heat map, time across |
-| Vector | A column of cells |
-| Output layer, up to 16 values | Labelled bars |
-| Unknown or too large | An empty frame that says why |
+## Playground
+- Palette, 264px: search, layers by category, templates. Click to add, drag to place.
+- Stage: cards that flow from top to bottom.
+- Panel, 392px, in two halves. Top: the selected layer, or training settings. Bottom: the code or the summary.
+  Both are visible together, so a change and its effect on the code are seen at once.
+- A card shows the layer, its name, the shape in and out, its main settings and its parameters. Nothing is cut off.
+- Everything a layer can do is in the panel: rename, every setting, turn off, duplicate, delete.
 
-Brightness is magnitude. Pixels are never smoothed. Wires leave from the rows they carry, and brighter rows have
-stronger wires. Layers that mix all of their input fan out; layers that pass it on run straight across.
+### Settings
+The row is the control. A number row fills as it is dragged and takes an exact value when clicked. Yes or no is a switch.
+A choice opens a menu. Changes apply at once and are one undo step each.
+
+### Shape drawings
+An image is a stack of sheets: more channels, more sheets; bigger image, bigger sheet. A sequence is a wide grid.
+A vector is a bar. They come from the real shape, in the colour of the category.
+
+## Handwritten digits
+- Guide on the left, 400px. One idea per step: a sentence or two, something to try, one question.
+- Stage on the right: the trained network, left to right. Each step moves the view to its layer.
+- A pad is always there. Draw, and every layer follows.
+- Warm values are positive, cold values are negative. Brightness is size. Pixels are never smoothed.
+- Accuracy shown is measured on the 10,000 MNIST test digits by `scripts/train-digits.py`.
 
 ## Colour
-One neutral, near black. One activation scale: near black, indigo, magenta, coral, amber, cream. The accent is its
-amber end and marks the one next action, the selected layer and slider fills. Coral red is only for errors.
-No category colours, no gradients on chrome.
+One neutral, near black. Amber is the one next action, the selection and slider fills. Coral red is only for errors.
+Seven category hues mark kinds of layers in the palette, on cards, in drawings and in the summary, and nothing else:
+input and output green, core amber-orange, convolution blue, pooling teal, reshape yellow, regularization rose, sequence orchid.
 
 ## Type
-Geist for everything, Geist Mono for shapes, settings and code. 13px body, 15px layer names, 24 to 40px for the one big
-number or question on a screen. Weights 400 and 500.
+Geist, and Geist Mono for shapes, numbers and code. 13px body, 15px names, 20 to 52px titles. Weights 400 and 500.
 
 ## Surfaces
-Radius 4, 6 and 10. Only things that float have an edge and a short shadow.
+Radius 6, 8 and 12. A raised thing has a 1px ring and a short dark drop. No glass, no glow, no gradients on chrome.
 
 ## Motion
-Values change at once. Panels rise once, 220ms, `cubic-bezier(.23, 1, .32, 1)`. Press is `scale(.97)`. Nothing moves
-under reduced motion.
+Values change at once. Panels rise once, 220ms, `cubic-bezier(.23, 1, .32, 1)`. The lesson camera takes 700ms.
+Press is `scale(.97)`. Nothing moves under reduced motion.
+
+## Imagery
+| Source | Job |
+|---|---|
+| Rune Icons outline | Controls |
+| `LayerGlyph` | One drawing per layer type, showing what it does |
+| `ShapeGlyph` | Data sizes |
+| Activations | Digits lesson only |
+
+## Patterns borrowed
+Settings rows from 21st "Outline Inspector Panel". Card anatomy from 21st "Workflow Node Card".
+Block list with coloured tiles from Plain. Research: `research/visual-builders-2026-12-28.md`.
 
 ## Copy
 Sentence case. Buttons say verb and object. An empty state says what is missing and what to do.

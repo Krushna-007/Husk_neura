@@ -1,120 +1,89 @@
-/** A short tour. Six cards, each about one thing people do. */
-import { useMemo, useState, type ReactNode } from "react";
+/** A short tour of the playground. Each card is about one thing people do. */
+import { useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
-import { runLayer } from "../lib/activations";
-import { createSample } from "../lib/activations/samples";
-import { getAllTemplates, getTemplateById } from "../lib/templates";
-import { useUiStore } from "../lib/ui-store";
+import { kindStyle } from "../lib/categories";
+import { getTemplateById } from "../lib/templates";
 import { keyLabel } from "../lib/use-shortcuts";
-import { DigitPicker } from "./DigitPicker";
-import { LayerThumbnail, Thumbnail } from "./LayerThumbnail";
+import { LayerGlyph } from "./LayerGlyph";
 import { NetworkPreview } from "./NetworkPreview";
+import { ShapeGlyph } from "./ShapeGlyph";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
+import { NumberRow, PairRow } from "./ui/setting-rows";
 
-const PREVIEW = { width: 440, height: 150 };
-
-function TemplatePicture({ id }: { id: string }) {
-  const template = getTemplateById(id) ?? getAllTemplates()[0];
-  return <NetworkPreview template={template} {...PREVIEW} />;
-}
-
-/** The same digit after losing more and more of itself. */
-function DropoutPicture() {
-  const digit = useUiStore((state) => state.digit);
-  const pictures = useMemo(() => {
-    const sample = createSample({}, [28, 28, 1], digit);
-    return [0.1, 0.4, 0.8].map((rate) => ({ rate, tensor: runLayer("Dropout", { rate }, [sample], 1) }));
-  }, [digit]);
+function TryRow() {
+  const [filters, setFilters] = useState(32);
+  const [kernel, setKernel] = useState("(3,3)");
   return (
-    <div className="flex gap-6">
-      {pictures.map(({ rate, tensor }) => (
-        <figure key={rate}>
-          <Thumbnail tensor={tensor} size={112} />
-          <figcaption className="mt-2 font-mono text-xs text-ink-muted">rate {rate}</figcaption>
-        </figure>
-      ))}
+    <div className="w-[300px] space-y-1">
+      <NumberRow label="Filters" value={filters} min={1} max={1024} log onChange={setFilters} />
+      <PairRow label="Kernel size" value={kernel} onChange={setKernel} />
     </div>
   );
 }
 
-function LayersPicture() {
-  return (
-    <div className="flex gap-6">
-      {["Conv2D", "MaxPool2D", "LSTM"].map((type) => (
-        <figure key={type}>
-          <LayerThumbnail type={type} size={112} />
-          <figcaption className="mt-2 text-xs text-ink-muted">{type}</figcaption>
-        </figure>
-      ))}
-    </div>
-  );
-}
+const SHAPES: [type: string, shape: number[], label: string][] = [
+  ["Input", [28, 28, 1], "28×28×1"],
+  ["Conv2D", [28, 28, 32], "28×28×32"],
+  ["MaxPool2D", [14, 14, 32], "14×14×32"],
+  ["Flatten", [6272], "6272"],
+];
 
-interface Step {
-  title: string;
-  body: string;
-  tips: string[];
-  picture: ReactNode;
-}
-
-const STEPS: Step[] = [
+const STEPS: { title: string; body: string; tips: string[]; picture: () => ReactNode }[] = [
   {
-    title: "Watch a network compute",
-    body: "Build a network from layers and get Keras or PyTorch you can run. A sample goes in on the left, and each layer draws what it makes of it.",
-    tips: ["The weights are random until you train, so the answers are guesses. Try another digit:"],
-    picture: <TemplatePicture id="image-classifier-lenet" />,
-  },
-  {
-    title: "Add a layer",
-    body: "Click a layer in the library and it joins the end of your network, already connected. Drag it instead to choose the spot.",
+    title: "Add layers",
+    body: "Click a layer and it joins the end of your network, already connected. Drag it instead to choose the spot.",
     tips: [
-      `Press ${keyLabel("mod+k")} to search every layer without leaving the keyboard.`,
+      `Press ${keyLabel("mod+k")} to search every layer from the keyboard.`,
       "Select a layer first and the new one goes right after it.",
     ],
-    picture: <LayersPicture />,
+    picture: () => (
+      <div className="flex gap-3">
+        {["Input", "Conv2D", "MaxPool2D", "Flatten", "Dense", "Output"].map((type) => (
+          <LayerGlyph key={type} type={type} className="size-14 rounded-lg" />
+        ))}
+      </div>
+    ),
+  },
+  {
+    title: "Read the shapes",
+    body: "Every card draws how big the data is after that layer. More sheets mean more channels, and a bar is one long row of numbers.",
+    tips: ["Red means two shapes do not fit together. The card says why."],
+    picture: () => (
+      <div className="flex items-end gap-9">
+        {SHAPES.map(([type, shape, label]) => (
+          <div key={label} style={kindStyle(type)} className="flex flex-col items-center gap-3">
+            <ShapeGlyph shape={shape} scale={1.35} />
+            <span className="font-mono text-xs text-ink-muted">{label}</span>
+          </div>
+        ))}
+      </div>
+    ),
+  },
+  {
+    title: "Change anything",
+    body: "Select a layer for its settings. Drag a row to change it, or click it and type an exact value. Give a layer a name and the code uses it.",
+    tips: ["Turn a layer off with the eye to see the network without it.", "Select nothing to set the optimizer, loss and epochs."],
+    picture: TryRow,
   },
   {
     title: "Connect and rearrange",
-    body: "Drag from the right side of one layer to the left side of another. Brighter wires carry stronger values.",
-    tips: [
-      "Point at a connection to insert a layer or remove it.",
-      `Press ${keyLabel("shift+t")} to tidy the layout.`,
-    ],
-    picture: <TemplatePicture id="dense-autoencoder" />,
+    body: "Drag from the dot under one layer to the dot above another. Point at a wire to put a layer in the middle or remove it.",
+    tips: [`Press ${keyLabel("shift+t")} to tidy the layout.`, "Undo goes back through your last 50 changes."],
+    picture: () => <NetworkPreview network={getTemplateById("tabular-mlp")!.network} width={430} height={100} maxScale={1.6} />,
   },
   {
-    title: "Change a layer",
-    body: "Select a layer to set its units, kernel, activation and more. Move a slider and every layer after it redraws.",
-    tips: [
-      "Red means the shapes do not fit. The message says why.",
-      "Delete removes what is selected, and Undo brings it back.",
-    ],
-    picture: <DropoutPicture />,
-  },
-  {
-    title: "Read the result",
-    body: "Code shows the Python for your network. Inspector shows where its parameters and memory go, layer by layer.",
-    tips: ["Copy the code or download it as a Python file."],
-    picture: <LayerThumbnail type="Output" size={150} />,
-  },
-  {
-    title: "Keep your work",
-    body: "Your network is saved in this browser as you build. Export it as a file to share it or open it on another computer.",
-    tips: ["Import opens a file made with Export."],
-    picture: <LayerThumbnail type="Input" size={150} />,
+    title: "Take it with you",
+    body: "Copy the Keras or PyTorch code, export a file, or share a link that opens the same network for someone else.",
+    tips: ["Your network is saved in this browser as you build."],
+    picture: () => <NetworkPreview network={getTemplateById("image-classifier-lenet")!.network} width={430} height={100} maxScale={1.6} />,
   },
 ];
 
-interface TutorialGuideProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
-
-export function TutorialGuide({ isOpen, onClose }: TutorialGuideProps) {
+export function TutorialGuide({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const [index, setIndex] = useState(0);
-  const step = STEPS[index];
+  const { title, body, tips, picture: Picture } = STEPS[index];
   const isLast = index === STEPS.length - 1;
 
   const close = () => {
@@ -125,27 +94,26 @@ export function TutorialGuide({ isOpen, onClose }: TutorialGuideProps) {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
       <DialogContent className="max-w-[520px] gap-0 overflow-hidden p-0" showCloseButton={false}>
-        <div className="grid h-56 place-items-center overflow-hidden border-b border-rule-soft bg-paper">
-          {step.picture}
+        <div className="grid h-52 place-items-center overflow-hidden border-b border-rule-soft bg-paper">
+          <Picture />
         </div>
         <div className="p-6">
-          <div className="min-h-[180px]">
-            <DialogTitle className="text-2xl">{step.title}</DialogTitle>
-            <DialogDescription className="mt-2 text-[15px]">{step.body}</DialogDescription>
+          <div className="min-h-[168px]">
+            <DialogTitle className="text-2xl">{title}</DialogTitle>
+            <DialogDescription className="mt-2 text-[15px]">{body}</DialogDescription>
             <ul className="mt-4 space-y-2 text-sm leading-relaxed text-ink-2">
-              {step.tips.map((tip) => (
+              {tips.map((tip) => (
                 <li key={tip}>{tip}</li>
               ))}
             </ul>
-            {index === 0 && <DigitPicker />}
           </div>
           <div className="mt-5 flex items-center gap-2">
             <div role="group" aria-label="Tour steps" className="mr-auto flex">
-              {STEPS.map(({ title }, i) => (
+              {STEPS.map((step, i) => (
                 <button
-                  key={title}
+                  key={step.title}
                   type="button"
-                  aria-label={title}
+                  aria-label={step.title}
                   aria-current={i === index ? "step" : undefined}
                   onClick={() => setIndex(i)}
                   className="group/dot grid h-8 place-items-center px-1"
@@ -162,9 +130,7 @@ export function TutorialGuide({ isOpen, onClose }: TutorialGuideProps) {
             <Button variant="ghost" onClick={index === 0 ? close : () => setIndex(index - 1)}>
               {index === 0 ? "Skip tour" : "Back"}
             </Button>
-            <Button onClick={isLast ? close : () => setIndex(index + 1)}>
-              {isLast ? "Start building" : "Next"}
-            </Button>
+            <Button onClick={isLast ? close : () => setIndex(index + 1)}>{isLast ? "Start building" : "Next"}</Button>
           </div>
         </div>
       </DialogContent>

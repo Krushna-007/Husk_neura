@@ -1,68 +1,44 @@
-/** A whole template in one picture, every layer running on the current sample. */
-import { useMemo } from "react";
+/** A whole network in one line: the size of the data after every layer. */
+import { memo, useMemo } from "react";
 
-import { computeActivations } from "../lib/activations";
-import { visualFor } from "../lib/activations/visual";
+import { kindStyle } from "../lib/categories";
 import { parseGraphToDAG } from "../lib/dag-parser";
 import { analyseNetwork } from "../lib/network-status";
 import type { NetworkTemplate } from "../lib/templates";
-import { useUiStore } from "../lib/ui-store";
-import { ActivationPicture } from "./ActivationPicture";
-import { Thumbnail } from "./LayerThumbnail";
-
-const GAP = 8;
-const MIN_SIDE = 5;
-/** Below this whole feature sheets turn to noise, so each layer shows one map. */
-const SHEETS_FROM = 100;
+import { drawShape, ShapeGlyph } from "./ShapeGlyph";
 
 interface NetworkPreviewProps {
-  template: NetworkTemplate;
+  network: NetworkTemplate["network"];
   width: number;
   height: number;
+  /** The largest a drawing may get. */
+  maxScale?: number;
 }
 
-export function NetworkPreview({ template, width, height }: NetworkPreviewProps) {
-  const digit = useUiStore((state) => state.digit);
+const GAP = 7;
+
+export const NetworkPreview = memo(function NetworkPreview({ network, width, height, maxScale = 1 }: NetworkPreviewProps) {
   const layers = useMemo(() => {
-    const { nodes, edges } = template.network;
-    const dag = parseGraphToDAG(nodes, edges);
-    const { shapes } = analyseNetwork(nodes, edges);
-    const results = computeActivations(dag, shapes, digit);
-    return dag.orderedNodes.map(({ id, type }) => ({
-      id,
-      tensor: results.get(id),
-      visual: visualFor(type, shapes.get(id)),
-    }));
-  }, [template, digit]);
+    const { shapes } = analyseNetwork(network.nodes, network.edges);
+    return parseGraphToDAG(network.nodes, network.edges).orderedNodes.flatMap(({ id, type }) => {
+      const shape = shapes.get(id);
+      return shape ? [{ id, type, shape }] : [];
+    });
+  }, [network]);
 
-  const room = width - GAP * (layers.length - 1);
-  if (height < SHEETS_FROM) {
-    const size = Math.floor(Math.min(height, room / layers.length));
-    return (
-      <span aria-hidden className="flex shrink-0 items-center" style={{ height, gap: GAP }}>
-        {layers.map(({ id, tensor }) => (
-          <Thumbnail key={id} tensor={tensor} size={size} />
-        ))}
-      </span>
-    );
-  }
-
-  const across = layers.reduce((total, { visual }) => total + visual.width, 0);
-  const tallest = Math.max(...layers.map(({ visual }) => visual.height));
-  const scale = Math.min(room / across, height / tallest);
+  const drawings = layers.map(({ shape }) => drawShape(shape));
+  const across = drawings.reduce((total, drawing) => total + drawing.width + 1, 0);
+  const tallest = Math.max(1, ...drawings.map((drawing) => drawing.height + 1));
+  const room = width - GAP * Math.max(0, layers.length - 1);
+  const scale = Math.max(0.2, Math.min(maxScale, room / Math.max(1, across), height / tallest));
 
   return (
-    <span aria-hidden className="flex items-center" style={{ height, gap: GAP }}>
-      {layers.map(({ id, tensor, visual }) => (
-        <ActivationPicture
-          key={id}
-          tensor={tensor}
-          visual={visual}
-          width={Math.max(MIN_SIDE, visual.width * scale)}
-          height={Math.max(MIN_SIDE, visual.height * scale)}
-          className="shrink-0"
-        />
+    <span aria-hidden className="flex shrink-0 items-center" style={{ height, gap: GAP }}>
+      {layers.map(({ id, type, shape }) => (
+        <span key={id} style={kindStyle(type)}>
+          <ShapeGlyph shape={shape} scale={scale} />
+        </span>
       ))}
     </span>
   );
-}
+});

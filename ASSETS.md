@@ -5,4 +5,10 @@
 | `geist` | `public/fonts/Geist.woff2`, `public/fonts/GeistMono.woff2` | All type |
 | `runeicons` (outline) | `src/assets/icons/*.svg` | Control icons |
 
-Layer pictures are not assets: they are computed in `src/lib/activations`.
+Everything else is drawn from data:
+
+| Drawing | Code | Job |
+|---|---|---|
+| Layer glyphs | `src/components/LayerGlyph.tsx` | One per layer type, showing what it does |
+| Shape glyphs | `src/components/ShapeGlyph.tsx` | How big the data is |
+| Activations | `src/lessons/digits` | The digits lesson, from trained weights |

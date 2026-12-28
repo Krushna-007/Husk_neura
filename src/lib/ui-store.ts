@@ -1,34 +1,34 @@
-/** What the interface is showing. Nothing here is part of the project. */
+/** What the editor is showing. Nothing here is part of the project. */
 import { create } from "zustand";
 
-/** Below this the code panel lies over the stage, so it starts closed. */
-const narrow = window.matchMedia("(max-width: 1023px)");
+/** Below these the panels lie over the stage, so they start closed. */
+const narrow = window.matchMedia("(max-width: 1099px)");
+const small = window.matchMedia("(max-width: 767px)");
 
 interface UiState {
-  libraryOpen: boolean;
-  outputOpen: boolean;
-  /** The sample digit sent through the network. */
-  digit: number;
+  paletteOpen: boolean;
+  panelOpen: boolean;
   /** Open quick add, optionally to insert on a connection. */
   quickAdd: { edgeId?: string } | null;
-  setDigit: (digit: number) => void;
-  toggleLibrary: () => void;
-  toggleOutput: () => void;
+  togglePalette: () => void;
+  togglePanel: () => void;
   openQuickAdd: (edgeId?: string) => void;
   closeQuickAdd: () => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
-  libraryOpen: true,
-  outputOpen: !narrow.matches,
-  digit: 3,
+  paletteOpen: !small.matches,
+  panelOpen: !narrow.matches,
   quickAdd: null,
 
-  setDigit: (digit) => set({ digit }),
-  toggleLibrary: () => set(({ libraryOpen }) => ({ libraryOpen: !libraryOpen })),
-  toggleOutput: () => set(({ outputOpen }) => ({ outputOpen: !outputOpen })),
+  // On a small screen one panel makes room for the other.
+  togglePalette: () =>
+    set(({ paletteOpen, panelOpen }) => ({ paletteOpen: !paletteOpen, panelOpen: panelOpen && !small.matches })),
+  togglePanel: () =>
+    set(({ paletteOpen, panelOpen }) => ({ panelOpen: !panelOpen, paletteOpen: paletteOpen && !small.matches })),
   openQuickAdd: (edgeId) => set({ quickAdd: { edgeId } }),
   closeQuickAdd: () => set({ quickAdd: null }),
 }));
 
-narrow.addEventListener("change", ({ matches }) => useUiStore.setState({ outputOpen: !matches }));
+narrow.addEventListener("change", ({ matches }) => useUiStore.setState({ panelOpen: !matches }));
+small.addEventListener("change", ({ matches }) => useUiStore.setState({ paletteOpen: !matches }));
