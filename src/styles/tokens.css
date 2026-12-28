@@ -2,12 +2,11 @@
 :root {
   color-scheme: dark;
 
-  /* Surfaces, deepest first. The stage is the darkest thing on screen, so
-   * the activations are the brightest. */
+  /* Surfaces, deepest first */
   --color-sunken: #08090a;
   --color-paper:  #0c0d0f;
   --color-chrome: #131416;
-  --color-raised: #1b1c1f;
+  --color-raised: #1c1d21;
 
   /* Ink */
   --color-ink:       #eceae4;
@@ -19,7 +18,7 @@
   --color-rule:      #303236;
   --color-rule-soft: #232427;
 
-  /* Accent: the bright end of the activation scale */
+  /* Accent: the next action, the selection and slider fills */
   --color-accent:       #ffcf7a;
   --color-accent-hover: #ffdd9e;
   --color-on-accent:    #1d1608;
@@ -32,12 +31,14 @@
   --color-success:   #7fd0a4;
   --color-warn:      #ffb45c;
 
-  /* The activation scale, quiet to loud. Kept in step with visual.ts. */
-  --heat-1: #2b216e;
-  --heat-2: #9c2878;
-  --heat-3: #f06042;
-  --heat-4: #ffc460;
-  --heat-5: #fff8d6;
+  /* Kinds of layers. Seven hues, equally loud, used for nothing else. */
+  --kind-io:             #7fcf9b;
+  --kind-core:           #f59a62;
+  --kind-convolution:    #7fa8ff;
+  --kind-pooling:        #55c9cf;
+  --kind-reshape:        #d9cb63;
+  --kind-regularization: #f38ba0;
+  --kind-sequence:       #c99bf0;
 
   /* Code */
   --code-keyword: #8fa6ff;
@@ -56,9 +57,9 @@
 
   /* Radii */
   --radius-pill: 980px;
-  --radius-sm:   4px;
-  --radius-md:   6px;
-  --radius-lg:   10px;
+  --radius-sm:   6px;
+  --radius-md:   8px;
+  --radius-lg:   12px;
 
   /* Motion */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);

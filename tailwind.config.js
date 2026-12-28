@@ -11,53 +11,11 @@ const tokens = (names) =>
     Object.entries(names).map(([name, value]) => [name, token(`var(--${value})`)])
   );
 
-/* Older components follow one convention: low zinc numbers are text, high
- * numbers are surfaces. Mapping the ramp to tokens themes them all at once. */
-const neutral = tokens({
-  50: 'color-raised',
-  100: 'color-ink',
-  200: 'color-ink',
-  300: 'color-ink-2',
-  400: 'color-ink-muted',
-  500: 'color-ink-faint',
-  600: 'color-ink-faint',
-  700: 'color-rule',
-  800: 'color-rule-soft',
-  900: 'color-chrome',
-  950: 'color-raised',
-});
-
-/* The same for hues: 50 to 400 are tints of the panel, 500 up are readable text. */
-const hue = (color) => {
-  const tint = (share) => token(`color-mix(in oklab, ${color} ${share}%, var(--color-chrome))`);
-  const text = token(`color-mix(in oklab, ${color} 82%, var(--color-ink))`);
-  return {
-    50: tint(14), 100: tint(20), 200: tint(32), 300: tint(42), 400: tint(65),
-    500: text, 600: text, 700: text, 800: text, 900: text,
-  };
-};
-
 export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
       colors: {
-        zinc: neutral,
-        gray: neutral,
-        neutral,
-        red: hue('var(--color-danger)'),
-        orange: hue('var(--heat-3)'),
-        amber: hue('var(--color-warn)'),
-        yellow: hue('var(--color-warn)'),
-        green: hue('var(--color-success)'),
-        emerald: hue('var(--color-success)'),
-        teal: hue('var(--color-success)'),
-        cyan: hue('var(--heat-4)'),
-        blue: hue('var(--code-keyword)'),
-        indigo: hue('var(--code-keyword)'),
-        purple: hue('var(--heat-2)'),
-        rose: hue('var(--heat-2)'),
-
         ...tokens({
           paper: 'color-paper',
           chrome: 'color-chrome',
@@ -79,6 +37,7 @@ export default {
           danger: 'color-danger',
           'on-danger': 'color-on-danger',
           warn: 'color-warn',
+          success: 'color-success',
 
           background: 'background',
           foreground: 'foreground',
