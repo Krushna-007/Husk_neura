@@ -24,7 +24,7 @@ export function CoursePrompt({ className = "" }: CoursePromptProps) {
           Ready to Master Neural Networks?
         </h2>
         <p className="text-zinc-400 text-sm leading-relaxed max-w-sm mx-auto">
-          Choose a guided course from the left panel to begin your journey from beginner to expert.
+          Choose a guided course from the list to begin your journey from beginner to expert.
         </p>
       </div>
 
@@ -38,7 +38,7 @@ export function CoursePrompt({ className = "" }: CoursePromptProps) {
             </div>
             <div className="flex-1">
               <p className="font-medium text-blue-700 mb-1">Start Here</p>
-              <p className="text-blue-700/80 text-xs">Browse courses in the left panel</p>
+              <p className="text-blue-700/80 text-xs">Browse the courses</p>
             </div>
           </div>
         </Card>

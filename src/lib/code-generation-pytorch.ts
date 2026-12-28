@@ -6,27 +6,18 @@
  */
 
 import type { LayerObject, DAGResult } from "./dag-parser";
-import { layerDefinitions } from "./layer-definitions";
-import { 
-  computePyTorchShapes, 
-  getLayerInputDimension, 
-  needsFlattenLayer, 
-  validatePyTorchDimensions,
-  detectShapeIssues,
-  type PyTorchShapeResult 
+import { getRepeatCount, layerDefinitions } from "./layer-definitions";
+import type { PyTorchCodeResult } from "./layer-definitions";
+import {
+  computePyTorchShapes,
+  getInputDims,
+  type PyTorchShapeResult,
 } from "./shape-computation-pytorch";
+import { activationModule, toPyTorchDims } from "./pytorch-helpers";
 
 // ============================================================================
 // TYPES AND INTERFACES
 // ============================================================================
-
-export interface PyTorchImportManager {
-  torch: boolean;
-  torch_nn: boolean;
-  torch_nn_functional: boolean;
-  torch_optim: boolean;
-  custom_imports: Set<string>;
-}
 
 export interface PyTorchCodeOptions {
   className?: string;
@@ -36,114 +27,91 @@ export interface PyTorchCodeOptions {
 }
 
 // ============================================================================
-// IMPORT MANAGEMENT
-// ============================================================================
-
-class ImportManager {
-  private imports: PyTorchImportManager = {
-    torch: false,
-    torch_nn: false,
-    torch_nn_functional: false,
-    torch_optim: false,
-    custom_imports: new Set()
-  };
-
-  addTorch(): void {
-    this.imports.torch = true;
-  }
-
-  addTorchNN(): void {
-    this.imports.torch_nn = true;
-  }
-
-  addTorchFunctional(): void {
-    this.imports.torch_nn_functional = true;
-  }
-
-  addTorchOptim(): void {
-    this.imports.torch_optim = true;
-  }
-
-  addCustomImport(importStatement: string): void {
-    this.imports.custom_imports.add(importStatement);
-  }
-
-  addLayerImports(layerImports: string[]): void {
-    layerImports.forEach(imp => {
-      switch (imp) {
-        case 'torch':
-          this.addTorch();
-          break;
-        case 'torch.nn':
-          this.addTorchNN();
-          break;
-        case 'torch.nn.functional':
-          this.addTorchFunctional();
-          break;
-        case 'torch.optim':
-          this.addTorchOptim();
-          break;
-        default:
-          this.addCustomImport(imp);
-      }
-    });
-  }
-
-  generateImports(): string[] {
-    const imports: string[] = [];
-    
-    if (this.imports.torch) {
-      imports.push("import torch");
-    }
-    if (this.imports.torch_nn) {
-      imports.push("import torch.nn as nn");
-    }
-    if (this.imports.torch_nn_functional) {
-      imports.push("import torch.nn.functional as F");
-    }
-    if (this.imports.torch_optim) {
-      imports.push("import torch.optim as optim");
-    }
-    
-    // Add custom imports
-    this.imports.custom_imports.forEach(imp => imports.push(imp));
-    
-    return imports;
-  }
-}
-
-// ============================================================================
 // UTILITY FUNCTIONS
 // ============================================================================
 
+/** One nn module (or stack of repeated modules) ready to be written out. */
+interface EmittedLayer {
+  layer: LayerObject;
+  code: PyTorchCodeResult;
+}
+
+/** Layer types on the canvas that have no PyTorch generator yet. */
+function getUnsupportedTypes(layers: LayerObject[]): string[] {
+  const types = layers
+    .map((layer) => layer.type)
+    .filter((type) => !layerDefinitions[type]?.generateCode.pytorch);
+  return [...new Set(types)];
+}
+
+/** Activations that a layer applies itself; recurrent cells have theirs built in. */
+const OWN_ACTIVATION = new Set(["LSTM", "GRU", "Activation", "Output"]);
+
 /**
- * Determines if the network structure requires a custom nn.Module class
+ * Generates the code for one canvas layer, including its activation and any
+ * repeats set through the multiplier parameter.
+ */
+function emitLayer(
+  layer: LayerObject,
+  shapes: PyTorchShapeResult
+): EmittedLayer[] {
+  const definition = layerDefinitions[layer.type];
+  const generate = definition?.generateCode.pytorch;
+  if (!generate) return [];
+
+  const emitted: EmittedLayer[] = [];
+  const repeats = getRepeatCount(layer.type, layer.params);
+  let dims = getInputDims(layer.id, shapes);
+
+  for (let i = 0; i < repeats; i++) {
+    const code = generate({ ...layer.params, _inputDims: dims });
+    const varName = i === 0 ? layer.varName : `${layer.varName}_r${i}`;
+    const copy = { ...layer, varName };
+
+    // Repeated layers feed each other, so later copies see the new shape.
+    if (repeats > 1) {
+      const kerasDims = dims.length === 3 ? [dims[1], dims[2], dims[0]] : dims;
+      const next = definition.computeShape([kerasDims], layer.params);
+      if (next) dims = toPyTorchDims(next);
+    }
+
+    const activation = OWN_ACTIVATION.has(layer.type)
+      ? null
+      : activationModule(layer.params.activation, dimsAfter(layer, dims, shapes));
+    if (activation) {
+      code.init += `\nself.layer_act = ${activation}`;
+      code.forward += "\nx = self.layer_act(x)";
+    }
+    emitted.push({ layer: copy, code });
+  }
+  return emitted;
+}
+
+/** Only the rank matters to an activation, and it is the layer's output rank. */
+function dimsAfter(
+  layer: LayerObject,
+  fallback: number[],
+  shapes: PyTorchShapeResult
+): number[] {
+  return shapes.outputDims.get(layer.id) ?? fallback;
+}
+
+/**
+ * nn.Sequential can only express a single chain with one input.
  */
 export function requiresCustomModule(dagResult: DAGResult): boolean {
-  const { edgeMap } = dagResult;
-  
-  // Check for branching (nodes with multiple outputs)
-  for (const [, targets] of edgeMap.entries()) {
-    if (targets.length > 1) {
-      return true; // Branching detected
-    }
-  }
-  
-  // Check for merging (nodes with multiple inputs)
+  const { edgeMap, orderedNodes } = dagResult;
   const inputCounts = new Map<string, number>();
+
   for (const targets of edgeMap.values()) {
-    targets.forEach(target => {
-      inputCounts.set(target, (inputCounts.get(target) || 0) + 1);
-    });
-  }
-  
-  for (const count of inputCounts.values()) {
-    if (count > 1) {
-      return true; // Merging detected
+    if (targets.length > 1) return true;
+    for (const target of targets) {
+      const count = (inputCounts.get(target) ?? 0) + 1;
+      if (count > 1) return true;
+      inputCounts.set(target, count);
     }
   }
-  
-  return false; // Simple sequential structure
+  return orderedNodes.filter((node) => node.type === "Input").length > 1;
 }
 
 /**
@@ -168,130 +136,60 @@ function generateClassName(layers: LayerObject[]): string {
 // SEQUENTIAL MODEL GENERATION
 // ============================================================================
 
+const MODEL_SUMMARY = [
+  "",
+  "# Print model architecture",
+  "print(model)",
+  "",
+  "# Model summary",
+  "total_params = sum(p.numel() for p in model.parameters())",
+  "trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)",
+  "print(f'Total parameters: {total_params:,}')",
+  "print(f'Trainable parameters: {trainable_params:,}')",
+];
+
+/** "# Input shape: ..." comments, one per Input layer. */
+function getInputNotes(layers: LayerObject[]): string[] {
+  return layers
+    .filter((layer) => layer.type === "Input")
+    .map((layer) => layerDefinitions.Input.generateCode.pytorch!(layer.params).init);
+}
+
 /**
  * Generates PyTorch nn.Sequential model code for simple linear architectures
  */
 export function generatePyTorchSequential(
-  layers: LayerObject[], 
-  shapeResult?: PyTorchShapeResult
+  layers: LayerObject[],
+  shapes: PyTorchShapeResult
 ): string {
-  if (layers.length === 0) {
-    return "# No layers to generate code for";
-  }
+  const lines: Array<{ text: string; isModule: boolean }> = getInputNotes(layers).map(
+    (text) => ({ text, isModule: false })
+  );
 
-  const importManager = new ImportManager();
-  importManager.addTorch();
-  importManager.addTorchNN();
-
-  const sequentialLayers: string[] = [];
-
-  // Process each layer
-  layers.forEach((layer, index) => {
-    const layerDef = layerDefinitions[layer.type];
-    if (!layerDef?.generateCode.pytorch) {
-      sequentialLayers.push(`    # TODO: Implement PyTorch code for ${layer.type}`);
-      return;
+  for (const layer of layers) {
+    if (layer.type === "Input") continue;
+    if (!layerDefinitions[layer.type]?.generateCode.pytorch) {
+      lines.push({ text: `# TODO: ${layer.type} is not supported yet`, isModule: false });
+      continue;
     }
-
-    // Check if we need to insert a Flatten layer before this layer
-    if (index > 0 && shapeResult) {
-      const prevLayer = layers[index - 1];
-      const prevLayerInfo = shapeResult.layerDimensions.get(prevLayer.id);
-      const currentLayerInfo = shapeResult.layerDimensions.get(layer.id);
-      
-      if (prevLayerInfo && currentLayerInfo) {
-        const needsFlatten = needsFlattenLayer(
-          prevLayer.type,
-          layer.type,
-          prevLayerInfo.outputDims
-        );
-        
-        if (needsFlatten) {
-          sequentialLayers.push(`    nn.Flatten(),`);
-          importManager.addTorchNN();
-        }
+    for (const { code } of emitLayer(layer, shapes)) {
+      if (code.note) lines.push({ text: `# ${code.note}`, isModule: false });
+      for (const line of code.init.split("\n").filter(Boolean)) {
+        lines.push({ text: line.replace(/^self\.\w+ = /, ""), isModule: true });
       }
     }
-
-    // Get proper input dimensions and channels
-    const inputDim = shapeResult ? getLayerInputDimension(layer.id, shapeResult) : null;
-    const layerInfo = shapeResult?.layerDimensions.get(layer.id);
-    const enhancedParams = { ...layer.params };
-    if (inputDim) {
-      enhancedParams._inputDim = inputDim;
-    }
-    if (layerInfo?.inputChannels) {
-      enhancedParams._inputChannels = layerInfo.inputChannels;
-    }
-    if (layerInfo?.inputDims) {
-      (enhancedParams as any)._inputDims = layerInfo.inputDims;
-    }
-    if (layerInfo?.spatialDims) {
-      (enhancedParams as any)._spatialDims = layerInfo.spatialDims;
-    }
-
-    const pytorchCode = layerDef.generateCode.pytorch(enhancedParams);
-    importManager.addLayerImports(pytorchCode.imports);
-
-    // Extract layer creation from init code (remove self.)
-    let layerCode = pytorchCode.init.replace(/self\.\w+\s*=\s*/, '');
-    
-    // Handle activation functions as separate layers
-    const activation = String(layer.params.activation || 'linear');
-    if (activation !== 'linear' && activation !== 'none') {
-      importManager.addTorchFunctional();
-      sequentialLayers.push(`    ${layerCode},`);
-      
-      // Add activation as separate layer
-      switch (activation) {
-        case 'relu':
-          sequentialLayers.push(`    nn.ReLU(),`);
-          break;
-        case 'sigmoid':
-          sequentialLayers.push(`    nn.Sigmoid(),`);
-          break;
-        case 'tanh':
-          sequentialLayers.push(`    nn.Tanh(),`);
-          break;
-        case 'softmax':
-          sequentialLayers.push(`    nn.Softmax(dim=1),`);
-          break;
-        case 'leaky_relu':
-          sequentialLayers.push(`    nn.LeakyReLU(),`);
-          break;
-        default:
-          sequentialLayers.push(`    # TODO: Add ${activation} activation layer`);
-      }
-    } else {
-      sequentialLayers.push(`    ${layerCode},`);
-    }
-  });
-
-  // Remove last comma
-  if (sequentialLayers.length > 0) {
-    const lastIndex = sequentialLayers.length - 1;
-    sequentialLayers[lastIndex] = sequentialLayers[lastIndex].replace(/,$/, '');
   }
 
-  const imports = importManager.generateImports();
-  const modelCode = [
+  return [
+    "import torch",
+    "import torch.nn as nn",
     "",
     "# Create the model using nn.Sequential",
     "model = nn.Sequential(",
-    ...sequentialLayers,
+    ...lines.map(({ text, isModule }) => `    ${text}${isModule ? "," : ""}`),
     ")",
-    "",
-    "# Print model architecture",
-    "print(model)",
-    "",
-    "# Model summary",
-    "total_params = sum(p.numel() for p in model.parameters())",
-    "trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)",
-    "print(f'Total parameters: {total_params:,}')",
-    "print(f'Trainable parameters: {trainable_params:,}')"
-  ];
-
-  return [...imports, ...modelCode].join("\n");
+    ...MODEL_SUMMARY,
+  ].join("\n");
 }
 
 // ============================================================================
@@ -302,147 +200,98 @@ export function generatePyTorchSequential(
  * Generates PyTorch custom nn.Module class for complex architectures
  */
 export function generatePyTorchModule(
-  dagResult: DAGResult, 
-  options: PyTorchCodeOptions = {}
+  dagResult: DAGResult,
+  options: PyTorchCodeOptions = {},
+  shapes: PyTorchShapeResult = computePyTorchShapes(dagResult)
 ): string {
-  const { orderedNodes } = dagResult;
-  
+  const { orderedNodes, edgeMap } = dagResult;
   if (orderedNodes.length === 0) {
     return "# Invalid DAG structure - cannot generate code";
   }
 
-  // Compute proper dimensions
-  const shapeResult = computePyTorchShapes(dagResult);
-  if (!shapeResult.isValid) {
-    return `# Shape computation failed:\n${shapeResult.errors.map(e => `# ${e.message}`).join('\n')}`;
+  const className = options.className || generateClassName(orderedNodes);
+  const isBranched = requiresCustomModule(dagResult);
+  const initLines = getInputNotes(orderedNodes);
+  const forwardLines: string[] = [];
+  const inputArgs: string[] = [];
+  /** Python variable holding each layer's output. */
+  const outputs = new Map<string, string>();
+  const inputCount = orderedNodes.filter((n) => n.type === "Input").length;
+
+  for (const layer of orderedNodes) {
+    if (layer.type === "Input") {
+      const arg = inputCount === 1 ? "x" : `x_${layer.varName}`;
+      inputArgs.push(arg);
+      outputs.set(layer.id, arg);
+      continue;
+    }
+
+    const sources = (shapes.inputs.get(layer.id) ?? []).map(
+      (id) => outputs.get(id) ?? "x"
+    );
+    let current = sources[0] ?? "x";
+
+    if (!layerDefinitions[layer.type]?.generateCode.pytorch) {
+      initLines.push(`# TODO: ${layer.type} is not supported yet`);
+      forwardLines.push(`# TODO: apply ${layer.type} here`);
+      outputs.set(layer.id, current);
+      continue;
+    }
+
+    // A plain chain can reuse x; branches each need a name of their own so
+    // that one path does not overwrite the tensor another path still needs.
+    const target = isBranched ? `x_${layer.varName}` : "x";
+
+    for (const { layer: copy, code } of emitLayer(layer, shapes)) {
+      const rename = (line: string) =>
+        line.replace(/self\.layer(_\w+)?/g, `self.${copy.varName}$1`);
+
+      if (code.note) initLines.push(`# ${code.note}`);
+      initLines.push(...code.init.split("\n").filter(Boolean).map(rename));
+
+      for (const line of code.forward.split("\n").filter(Boolean)) {
+        const [, left, right] = line.match(/^(x(?:, _)?) = (.*)$/)!;
+        const value = rename(right)
+          .replace(/\bx\b/g, current)
+          .replace(/\binputs\[(\d)\]/g, (_, n) => sources[Number(n)] ?? "x")
+          .replace(/\binputs\b/g, `[${sources.join(", ")}]`);
+        forwardLines.push(`${left.replace("x", target)} = ${value}`);
+        current = target;
+      }
+    }
+    outputs.set(layer.id, current);
   }
 
-  const className = options.className || generateClassName(orderedNodes);
-  const importManager = new ImportManager();
-  importManager.addTorch();
-  importManager.addTorchNN();
-  importManager.addTorchFunctional();
+  const results = orderedNodes
+    .filter((layer) => (edgeMap.get(layer.id) ?? []).length === 0)
+    .map((layer) => outputs.get(layer.id)!);
 
-  const initLines: string[] = [];
-  const forwardLines: string[] = [];
-  const layerVariables = new Map<string, string>();
-
-  // Process each layer
-  orderedNodes.forEach((layer, index) => {
-    const layerDef = layerDefinitions[layer.type];
-    if (!layerDef?.generateCode.pytorch) {
-      initLines.push(`        # TODO: Implement PyTorch code for ${layer.type}`);
-      forwardLines.push(`        # TODO: Forward pass for ${layer.type}`);
-      return;
-    }
-
-    // Check if we need to insert a Flatten layer before this layer
-    if (index > 0) {
-      const prevLayer = orderedNodes[index - 1];
-      const prevLayerInfo = shapeResult.layerDimensions.get(prevLayer.id);
-      const currentLayerInfo = shapeResult.layerDimensions.get(layer.id);
-      
-      if (prevLayerInfo && currentLayerInfo) {
-        const needsFlatten = needsFlattenLayer(
-          prevLayer.type,
-          layer.type,
-          prevLayerInfo.outputDims
-        );
-        
-        if (needsFlatten) {
-          const flattenVarName = `flatten_${index}`;
-          initLines.push(`        self.${flattenVarName} = nn.Flatten()`);
-          forwardLines.push(`        x = self.${flattenVarName}(x)`);
-        }
-      }
-    }
-
-    // Get proper input dimensions and channels
-    const inputDim = getLayerInputDimension(layer.id, shapeResult);
-    const layerInfo = shapeResult.layerDimensions.get(layer.id);
-    const enhancedParams = { ...layer.params };
-    if (inputDim) {
-      enhancedParams._inputDim = inputDim;
-    }
-    if (layerInfo?.inputChannels) {
-      enhancedParams._inputChannels = layerInfo.inputChannels;
-    }
-    if (layerInfo?.inputDims) {
-      (enhancedParams as any)._inputDims = layerInfo.inputDims;
-    }
-    if (layerInfo?.spatialDims) {
-      (enhancedParams as any)._spatialDims = layerInfo.spatialDims;
-    }
-
-    const pytorchCode = layerDef.generateCode.pytorch(enhancedParams);
-    importManager.addLayerImports(pytorchCode.imports);
-
-    // Add to __init__ method with proper variable naming
-    if (pytorchCode.init && !pytorchCode.init.includes('# Input shape') && !pytorchCode.init.includes('# x is')) {
-      const layerVarName = layer.varName || `${layer.type.toLowerCase()}_${index}`;
-      const initCode = pytorchCode.init.replace(/self\.\w+/, `self.${layerVarName}`);
-      initLines.push(`        ${initCode}`);
-      layerVariables.set(layer.id, layerVarName);
-    } else if (pytorchCode.init.includes('# Input shape')) {
-      initLines.push(`        ${pytorchCode.init}`);
-    }
-
-    // Add to forward method with proper variable usage
-    if (pytorchCode.forward && !pytorchCode.forward.includes('# x is')) {
-      const layerVarName = layerVariables.get(layer.id) || layer.varName;
-      let forwardCode = pytorchCode.forward;
-      
-      // Replace self.layer_name with actual variable name
-      if (layerVarName) {
-        forwardCode = forwardCode.replace(/self\.\w+/g, `self.${layerVarName}`);
-      }
-      
-      forwardLines.push(`        ${forwardCode}`);
-    }
-  });
-
-  // Generate class structure with best practices
-  const imports = importManager.generateImports();
-  const classCode = [
+  return [
+    "import torch",
+    "import torch.nn as nn",
     "",
     `class ${className}(nn.Module):`,
     '    """',
     `    ${className} - Neural Network Architecture`,
-    `    Generated by HUSKML`,
+    "    Generated by HUSKML",
     '    """',
     "",
     "    def __init__(self):",
-    `        super(${className}, self).__init__()`,
+    "        super().__init__()",
     "",
     "        # Define layers",
-    ...initLines,
+    ...initLines.map((line) => `        ${line}`),
     "",
-    "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+    `    def forward(self, ${inputArgs.join(", ") || "x"}):`,
     '        """Forward pass through the network"""',
-    ...forwardLines,
-    "        return x",
+    ...forwardLines.map((line) => `        ${line}`),
+    `        return ${results.join(", ")}`,
     "",
     "",
-    "# Model instantiation and summary",
+    "# Create the model",
     `model = ${className}()`,
-    "",
-    "# Print model architecture",
-    "print(model)",
-    "",
-    "# Model summary",
-    "total_params = sum(p.numel() for p in model.parameters())",
-    "trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)",
-    "print(f'\\nModel Summary:')",
-    "print(f'Total parameters: {total_params:,}')",
-    "print(f'Trainable parameters: {trainable_params:,}')",
-    "",
-    "# Example input (adjust shape as needed)",
-    "# sample_input = torch.randn(1, *input_shape)  # Add your input shape here",
-    "# output = model(sample_input)",
-    "# print(f'Output shape: {output.shape}')"
-  ];
-
-  return [...imports, ...classCode].join("\n");
+    ...MODEL_SUMMARY,
+  ].join("\n");
 }
 
 // ============================================================================
@@ -451,72 +300,42 @@ export function generatePyTorchModule(
 
 /**
  * Main PyTorch code generation function
- * Automatically selects between Sequential and custom Module based on architecture complexity
+ * Uses nn.Sequential when the whole network fits in one, else a custom Module
  */
 export function generatePyTorchCode(
   dagResult: DAGResult,
   options: PyTorchCodeOptions = {}
 ): string {
-  if (!dagResult.isValid || dagResult.orderedNodes.length === 0) {
+  const { orderedNodes } = dagResult;
+  if (!dagResult.isValid || orderedNodes.length === 0) {
     return "# Invalid DAG structure - cannot generate PyTorch code";
   }
 
-  // Compute shape information for proper dimensions
-  const shapeResult = computePyTorchShapes(dagResult);
+  const shapes = computePyTorchShapes(dagResult);
+  const warnings: string[] = [];
 
-  // Validate dimensions and detect common issues
-  const isValid = validatePyTorchDimensions(shapeResult);
-  const shapeIssues = detectShapeIssues(shapeResult);
-
-  // If there are critical shape issues, return error with explanations
-  let errorCode = "";
-  if (!isValid || shapeIssues.length > 0) {
-    errorCode = "# ⚠️  TENSOR SHAPE ISSUES DETECTED ⚠️\n";
-    errorCode += "# The following issues need to be resolved:\n#\n";
-    
-    if (shapeResult.errors.length > 0) {
-      errorCode += "# CRITICAL ERRORS:\n";
-      shapeResult.errors.forEach(error => {
-        errorCode += `# - ${error.message}\n`;
-      });
-      errorCode += "#\n";
-    }
-    
-    if (shapeIssues.length > 0) {
-      errorCode += "# SHAPE ISSUES:\n";
-      shapeIssues.forEach(issue => {
-        errorCode += `# - ${issue}\n`;
-      });
-      errorCode += "#\n";
-    }
-    
-    errorCode += "# SOLUTIONS:\n";
-    errorCode += "# 1. Add nn.Flatten() layer between Conv2D/Pooling and Dense layers\n";
-    errorCode += "# 2. Check that input dimensions match expected tensor shapes\n";
-    errorCode += "# 3. Use GlobalAveragePooling2D to reduce large feature maps\n";
-    errorCode += "# 4. Verify that layer connections are compatible\n";
-    errorCode += "#\n";
-    errorCode += "# Fix these issues and the PyTorch code will generate correctly.\n\n";
-    
-    // Still try to generate code but with warnings
-    errorCode += "# GENERATED CODE (may have issues):\n";
-    errorCode += "# " + "=".repeat(50) + "\n\n";
+  if (!shapes.isValid) {
+    warnings.push("# WARNING: tensor shapes do not line up, so this code will not run yet:");
+    warnings.push(...shapes.errors.map(({ message }) => `# - ${message}`));
+  }
+  const unsupported = getUnsupportedTypes(orderedNodes);
+  if (unsupported.length > 0) {
+    warnings.push(
+      `# WARNING: PyTorch export does not support ${unsupported.join(", ")} yet.`,
+      "# The model below is incomplete. Switch to Keras for the full network."
+    );
   }
 
-  // Determine which generation method to use
-  let generatedCode: string;
-  if (requiresCustomModule(dagResult)) {
-    generatedCode = generatePyTorchModule(dagResult, options);
-  } else {
-    generatedCode = generatePyTorchSequential(dagResult.orderedNodes, shapeResult);
-  }
+  const needsModule =
+    requiresCustomModule(dagResult) ||
+    orderedNodes.some((layer) =>
+      emitLayer(layer, shapes).some(({ code }) => code.moduleOnly)
+    );
+  const code = needsModule
+    ? generatePyTorchModule(dagResult, options, shapes)
+    : generatePyTorchSequential(orderedNodes, shapes);
 
-  // Add shape issue warnings to the generated code if any
-  if (!isValid || shapeIssues.length > 0) {
-    return errorCode + generatedCode;
-  }
-
-  return generatedCode;
+  return warnings.length > 0 ? `${warnings.join("\n")}\n\n${code}` : code;
 }
 
 // ============================================================================
@@ -534,6 +353,8 @@ export function generatePyTorchTrainingCode(
   const lossFunction = options.lossFunction || 'crossentropy';
 
   const trainingTemplate = [
+    "",
+    "import torch.optim as optim",
     "",
     "# ============================================================================",
     "# TRAINING SETUP",

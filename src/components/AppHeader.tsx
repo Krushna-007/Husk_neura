@@ -1,308 +1,219 @@
-import { useState, useCallback, useEffect } from "react";
-import type { Node, Edge } from "@xyflow/react";
-import { Download, Upload, Trash2, GraduationCap, X } from "lucide-react";
+/** Top bar: whose app this is, the project file, help and panels. */
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
-import { Button } from "./ui/button";
-
-import { UndoRedoControls } from "./UndoRedoControls";
-import { TutorialGuide } from "./TutorialGuide";
 import { useCourseStore } from "../lib/course-store";
+import { useFlowStore } from "../lib/flow-store";
+import { downloadFile, parseProject, serializeProject } from "../lib/project-file";
+import { useGraphActions } from "../lib/use-graph-actions";
+import { useUiStore } from "../lib/ui-store";
+import { TutorialGuide } from "./TutorialGuide";
+import { Button } from "./ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
-  DialogTrigger,
-  DialogFooter,
 } from "./ui/dialog";
+import { Icon } from "./ui/icon";
 
-const PROJECT_CONFIG = {
-  VERSION: "1.0.0",
-  FILE_TYPE: "application/json",
-  FILE_ACCEPT: ".json",
-} as const;
+const TUTORIAL_KEY = "huskml_has_seen_tutorial";
 
-const ERROR_MESSAGES = {
-  INVALID_FORMAT:
-    "Invalid project file format. Please ensure the file contains valid nodes and edges.",
-  READ_ERROR:
-    "Error reading project file. Please check that the file is a valid JSON format.",
-} as const;
-
-interface AppHeaderProps {
-  nodes?: Node[];
-  edges?: Edge[];
-  onImportProject?: (data: { nodes: Node[]; edges: Edge[] }) => void;
-  onClearAll?: () => void;
-}
-
-// Header with project management controls
-export function AppHeader({
-  nodes = [],
-  edges = [],
-  onImportProject,
-  onClearAll,
-}: AppHeaderProps) {
+export function AppHeader() {
+  const { nodes, edges } = useFlowStore();
+  const { isCourseMode, currentCourse, currentLesson, exitCourse } = useCourseStore();
+  const { libraryOpen, outputOpen, toggleLibrary, toggleOutput } = useUiStore();
+  const actions = useGraphActions();
+  const fileRef = useRef<HTMLInputElement>(null);
   const [showTutorial, setShowTutorial] = useState(false);
+  const [showClear, setShowClear] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
 
-  // Course store
-  const {
-    isCourseMode,
-    currentCourse,
-    currentLesson,
-    exitCourse
-  } = useCourseStore();
+  const isEmpty = nodes.length === 0;
+  const inCourse = isCourseMode && currentCourse !== null;
 
-  // Check if it's the first visit
   useEffect(() => {
-    const hasSeenTutorial = localStorage.getItem('huskml_has_seen_tutorial');
-    if (!hasSeenTutorial) {
-      setShowTutorial(true);
-      localStorage.setItem('huskml_has_seen_tutorial', 'true');
+    if (localStorage.getItem(TUTORIAL_KEY)) return;
+    localStorage.setItem(TUTORIAL_KEY, "true");
+    setShowTutorial(true);
+  }, []);
+
+  const handleExport = () =>
+    downloadFile(
+      `huskml-project-${Date.now()}.json`,
+      serializeProject({ nodes, edges }),
+      "application/json"
+    );
+
+  const handleImport = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      actions.replace(parseProject(await file.text()));
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : "This file could not be read.");
     }
-  }, []);
-  const [showClearDialog, setShowClearDialog] = useState(false);
-  const [showErrorDialog, setShowErrorDialog] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-
-  const hasContent = nodes.length > 0 || edges.length > 0;
-
-  const handleExportProject = useCallback(() => {
-    const projectData = {
-      nodes,
-      edges,
-      metadata: {
-        exportedAt: new Date().toISOString(),
-        version: PROJECT_CONFIG.VERSION,
-      },
-    };
-
-    const dataStr = JSON.stringify(projectData, null, 2);
-    const dataBlob = new Blob([dataStr], { type: PROJECT_CONFIG.FILE_TYPE });
-    const url = URL.createObjectURL(dataBlob);
-
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `huskml-project-${Date.now()}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }, [nodes, edges]);
-
-  const showImportError = useCallback((message: string) => {
-    setErrorMessage(message);
-    setShowErrorDialog(true);
-  }, []);
-
-  const handleImportProject = useCallback(() => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = PROJECT_CONFIG.FILE_ACCEPT;
-    input.onchange = (e) => {
-      const file = (e.target as HTMLInputElement).files?.[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const data = JSON.parse(e.target?.result as string);
-          if (data.nodes && data.edges) {
-            onImportProject?.(data);
-          } else {
-            showImportError(ERROR_MESSAGES.INVALID_FORMAT);
-          }
-        } catch (error) {
-          console.error("Error reading project file:", error);
-          showImportError(ERROR_MESSAGES.READ_ERROR);
-        }
-      };
-      reader.readAsText(file);
-    };
-    input.click();
-  }, [onImportProject, showImportError]);
-
-  const handleClearConfirm = useCallback(() => {
-    onClearAll?.();
-    setShowClearDialog(false);
-  }, [onClearAll]);
+    // Lets the same file be chosen again.
+    input.value = "";
+  };
 
   return (
-    <header className="flex items-center justify-between border-b border-rule bg-chrome px-4 py-2.5">
-      {/* Left Side - Logo & Title */}
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2">
-          <img src="/favicon_new.svg" alt="Icon" className="h-5 w-5" />
-          <span className="text-[13px] font-medium tracking-tightish text-ink">
-            {isCourseMode && currentCourse ? currentCourse.title : "Neural Network Builder"}
-          </span>
-          {isCourseMode && currentLesson && (
-            <span className="text-[13px] text-ink-faint">• {currentLesson.title}</span>
-          )}
-        </div>
-      </div>
+    <header className="flex h-12 shrink-0 items-center gap-2 border-b border-rule-soft bg-chrome pl-4 pr-2 max-sm:pl-3">
+      <a
+        href="https://huskml.maverickspectrum.com"
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Neura by HuskML"
+        className="flex items-center gap-2.5 rounded-sm"
+      >
+        <img src="/favicon_new.svg" alt="" className="size-6" />
+        <span className="text-[15px] font-medium leading-none max-sm:sr-only">Neura</span>
+        <span className="hidden text-[13px] text-ink-muted xl:inline">by HuskML</span>
+      </a>
+      {inCourse && (
+        <p className="ml-3 truncate text-[13px] text-ink-muted">
+          {currentCourse.title}
+          {currentLesson && `: ${currentLesson.title}`}
+        </p>
+      )}
 
-      {/* Right Side - Contextual Controls */}
-      <div className="flex items-center gap-2">
-        {isCourseMode && currentCourse ? (
-          // Course Mode Controls
-          <>
-            {/* Undo/Redo Controls */}
-            <UndoRedoControls />
-
-            {/* Clear All for Course */}
-            <div className="flex items-center gap-2 border-l border-zinc-700 pl-2">
-              <Dialog open={showClearDialog} onOpenChange={setShowClearDialog}>
-                <DialogTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!hasContent}
-                    className="flex items-center gap-2 hover:bg-red-50 hover:border-red-500 hover:text-red-600 border-zinc-700 text-zinc-300"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    Clear Canvas
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="bg-zinc-900 border-zinc-800">
-                  <DialogHeader>
-                    <DialogTitle className="text-zinc-100">Clear Canvas</DialogTitle>
-                    <DialogDescription className="text-zinc-300">
-                      Clear all layers from the canvas? You can rebuild them as part of your learning.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <DialogFooter>
-                    <Button
-                      variant="outline"
-                      onClick={() => setShowClearDialog(false)}
-                      className="border-zinc-700 text-zinc-300 hover:bg-zinc-800"
-                    >
-                      Cancel
-                    </Button>
-                    <Button variant="destructive" onClick={handleClearConfirm}>
-                      Clear Canvas
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            </div>
-
-
-
-            {/* Exit Course */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={exitCourse}
-              className="flex items-center gap-2 border-zinc-700 text-zinc-300 hover:bg-red-50 hover:border-red-500 hover:text-red-700 ml-2"
-            >
-              <X className="h-4 w-4" />
-              Exit Course
-            </Button>
-          </>
+      <div className="ml-auto flex items-center gap-0.5">
+        <HeaderButton
+          icon="trash-2"
+          label="Clear"
+          disabled={isEmpty}
+          onClick={() => setShowClear(true)}
+        />
+        {inCourse ? (
+          <Button variant="outline" size="sm" onClick={exitCourse}>
+            Leave course
+          </Button>
         ) : (
-          // Normal Mode Controls
           <>
-            {/* Undo/Redo Controls */}
-            <UndoRedoControls />
-
-            {/* Project Controls */}
-            <div className="flex items-center gap-2 border-l border-zinc-700 pl-2">
-              <Dialog open={showClearDialog} onOpenChange={setShowClearDialog}>
-                <DialogTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!hasContent}
-                    className="flex items-center gap-2 hover:bg-red-50 hover:border-red-500 hover:text-red-600 border-zinc-700 text-zinc-300"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    Clear All
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="bg-zinc-900 border-zinc-800">
-                  <DialogHeader>
-                    <DialogTitle className="text-zinc-100">Clear All Blocks</DialogTitle>
-                    <DialogDescription className="text-zinc-300">
-                      Are you sure you want to clear all blocks from the canvas? This
-                      action cannot be undone.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <DialogFooter>
-                    <Button
-                      variant="outline"
-                      onClick={() => setShowClearDialog(false)}
-                      className="border-zinc-700 text-zinc-300 hover:bg-zinc-800"
-                    >
-                      Cancel
-                    </Button>
-                    <Button variant="destructive" onClick={handleClearConfirm}>
-                      Clear All
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportProject}
-                disabled={!hasContent}
-                className="flex items-center gap-2 border-zinc-700 text-zinc-300 hover:bg-zinc-800"
-              >
-                <Upload className="h-4 w-4" />
-                Export
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleImportProject}
-                className="flex items-center gap-2 border-zinc-700 text-zinc-300 hover:bg-zinc-800"
-              >
-                <Download className="h-4 w-4" />
-                Import
-              </Button>
-            </div>
-
-            {/* Tutorial & Learn Buttons */}
-            <Button
-              variant="outline"
-              size="sm"
+            <HeaderButton
+              icon="circle-question-mark"
+              label="Tutorial"
               onClick={() => setShowTutorial(true)}
-              className="flex items-center gap-2 border-zinc-700 text-zinc-300 hover:bg-zinc-800"
-            >
-              <GraduationCap className="h-4 w-4" />
-              Tutorial
-            </Button>
-
-            {/* <Button
-              variant="outline"
-              size="sm"
-              onClick={toggleCourseMode}
-              className="flex items-center gap-2 border-zinc-700 text-zinc-300 hover:bg-blue-50 hover:border-blue-500 hover:text-blue-700"
-            >
-              <BookOpen className="h-4 w-4" />
-              Learn
-            </Button> */}
+            />
+            <HeaderButton
+              icon="arrow-up-from-line"
+              label="Import"
+              onClick={() => fileRef.current?.click()}
+            />
+            <HeaderButton
+              icon="arrow-down-to-line"
+              label="Export"
+              disabled={isEmpty}
+              onClick={handleExport}
+            />
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".json,application/json"
+              aria-label="Project file"
+              onChange={handleImport}
+              className="hidden"
+            />
           </>
         )}
-
-        <TutorialGuide isOpen={showTutorial} onClose={() => setShowTutorial(false)} />
-
-        <Dialog open={showErrorDialog} onOpenChange={setShowErrorDialog}>
-          <DialogContent className="bg-zinc-900 border-zinc-800">
-            <DialogHeader>
-              <DialogTitle className="text-zinc-100">Import Error</DialogTitle>
-              <DialogDescription className="text-zinc-300">{errorMessage}</DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button onClick={() => setShowErrorDialog(false)}>OK</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={toggleLibrary}
+          aria-pressed={libraryOpen}
+          aria-label={libraryOpen ? "Hide library" : "Show library"}
+          title={libraryOpen ? "Hide library" : "Show library"}
+        >
+          <Icon name="panel-left" className="-rotate-90" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={toggleOutput}
+          aria-pressed={outputOpen}
+          aria-label={outputOpen ? "Hide code" : "Show code"}
+          title={outputOpen ? "Hide code" : "Show code"}
+        >
+          <Icon name="panel-left" className="-scale-x-100" />
+        </Button>
       </div>
+
+      <TutorialGuide isOpen={showTutorial} onClose={() => setShowTutorial(false)} />
+
+      <Dialog open={showClear} onOpenChange={setShowClear}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Clear the stage?</DialogTitle>
+            <DialogDescription>
+              This removes {nodes.length} {nodes.length === 1 ? "layer" : "layers"}. You can bring
+              them back with Undo.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setShowClear(false)}>
+              Keep layers
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                actions.clear();
+                setShowClear(false);
+              }}
+            >
+              Clear stage
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={importError !== null} onOpenChange={() => setImportError(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>That file did not open</DialogTitle>
+            <DialogDescription>{importError} Your network is unchanged.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setImportError(null)}>
+              Close
+            </Button>
+            <Button
+              onClick={() => {
+                setImportError(null);
+                fileRef.current?.click();
+              }}
+            >
+              Choose another file
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </header>
+  );
+}
+
+/** Icon and word on a wide window, icon alone on a narrow one. */
+function HeaderButton({
+  icon,
+  label,
+  ...props
+}: {
+  icon: string;
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      title={label}
+      className="px-3 max-lg:size-9 max-lg:p-0"
+      {...props}
+    >
+      <Icon name={icon} />
+      <span className="max-lg:sr-only">{label}</span>
+    </Button>
   );
 }

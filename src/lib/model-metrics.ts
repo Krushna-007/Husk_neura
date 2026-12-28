@@ -12,6 +12,7 @@
  * total can never masquerade as a complete one.
  */
 
+import { getRepeatCount } from "./layer-definitions";
 import type { LayerObject } from "./dag-parser";
 
 export type Provenance = "derived" | "estimated" | "unresolved" | "unknown";
@@ -80,7 +81,8 @@ export function computeLayerParams(
   outputShape: number[] | null
 ): { count: number | null; formula: string | null } {
   const cIn = channelsOf(inputShape);
-  const bias = params.use_bias === false ? 0 : 1;
+  // Selects store booleans as strings.
+  const bias = String(params.use_bias) === "false" ? 0 : 1;
 
   switch (type) {
     case "Dense": {
@@ -91,6 +93,13 @@ export function computeLayerParams(
         count,
         formula: `${cIn} x ${units}${bias ? ` + ${units} bias` : ""}`,
       };
+    }
+
+    // Output is a Dense layer whose size depends on the prediction task.
+    case "Output": {
+      const units = outputShape?.[outputShape.length - 1];
+      if (cIn === null || !units) return { count: null, formula: null };
+      return { count: cIn * units + units, formula: `${cIn} x ${units} + ${units} bias` };
     }
 
     case "Conv2D":
@@ -110,7 +119,7 @@ export function computeLayerParams(
       const k = kernel(params.kernel_size, 1);
       if (cIn === null || !f || !prod(k)) return { count: null, formula: null };
       const count = prod(k) * cIn * f + bias * f;
-      return { count, formula: `${k[0]} x ${cIn} x ${f} + ${f} bias` };
+      return { count, formula: `${k[0]} x ${cIn} x ${f}${bias ? ` + ${f} bias` : ""}` };
     }
 
     case "SeparableConv2D": {
@@ -121,13 +130,10 @@ export function computeLayerParams(
       const depthwise = prod(k) * cIn * dm;
       const pointwise = cIn * dm * f;
       return {
-        count: depthwise + pointwise + f,
-        formula: `depthwise ${depthwise} + pointwise ${pointwise} + ${f} bias`,
+        count: depthwise + pointwise + bias * f,
+        formula: `depthwise ${depthwise} + pointwise ${pointwise}${bias ? ` + ${f} bias` : ""}`,
       };
     }
-
-    case "Dense_": // unreachable; keeps the switch exhaustive-looking
-      return { count: null, formula: null };
 
     case "Embedding": {
       const vocab = num(params.input_dim);
@@ -141,10 +147,12 @@ export function computeLayerParams(
       const units = num(params.units);
       if (cIn === null || !units) return { count: null, formula: null };
       const gates = type === "LSTM" ? 4 : 3;
-      const count = gates * ((cIn + units) * units + units);
+      // Keras GRU (reset_after) keeps separate input and recurrent biases.
+      const biases = type === "LSTM" ? units : 2 * units;
+      const count = gates * ((cIn + units) * units + biases);
       return {
         count,
-        formula: `${gates} gates x ((${cIn} + ${units}) x ${units} + ${units})`,
+        formula: `${gates} gates x ((${cIn} + ${units}) x ${units} + ${biases})`,
       };
     }
 
@@ -163,7 +171,6 @@ export function computeLayerParams(
 
     // Layers that genuinely hold no weights.
     case "Input":
-    case "Output":
     case "Activation":
     case "Dropout":
     case "SpatialDropout2D":
@@ -183,6 +190,28 @@ export function computeLayerParams(
     default:
       return { count: null, formula: null };
   }
+}
+
+/**
+ * Parameters for a canvas node, counting every repeat set by its multiplier.
+ * The first copy sees the incoming shape; later copies see the output shape.
+ */
+function computeNodeParams(
+  type: string,
+  params: Record<string, unknown>,
+  inputShape: number[] | null,
+  outputShape: number[] | null
+): { count: number | null; formula: string | null } {
+  const first = computeLayerParams(type, params, inputShape, outputShape);
+  const repeats = getRepeatCount(type, params);
+  if (repeats === 1 || first.count === null) return first;
+
+  const next = computeLayerParams(type, params, outputShape, outputShape);
+  if (next.count === null) return next;
+  return {
+    count: first.count + (repeats - 1) * next.count,
+    formula: `${first.formula}, then ${repeats - 1} x (${next.formula})`,
+  };
 }
 
 /**
@@ -213,7 +242,7 @@ export function computeModelMetrics(
       }
     }
 
-    const { count, formula } = computeLayerParams(
+    const { count, formula } = computeNodeParams(
       node.type,
       (node.params ?? {}) as Record<string, unknown>,
       inputShape,

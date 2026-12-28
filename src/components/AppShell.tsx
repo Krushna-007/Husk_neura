@@ -1,90 +1,49 @@
-// Three-panel layout: palette | canvas | code viewer
-// Maintains fixed min-width for optimal UX across all panels
-
-import type { ReactNode } from "react";
-import type { Node, Edge } from "@xyflow/react";
-
-import { cn } from "@/lib/utils";
+/** The frame: top bar, stage, library and output, split by thin lines. */
+import { useCourseStore } from "../lib/course-store";
+import { useUiStore } from "../lib/ui-store";
 import { AppHeader } from "./AppHeader";
+import { CanvasEditor } from "./CanvasEditor";
+import { CoursePrompt } from "./CoursePrompt";
 import { CourseSelector } from "./CourseSelector";
 import { LessonViewer } from "./LessonViewer";
-import { CoursePrompt } from "./CoursePrompt";
-import { useCourseStore } from "../lib/course-store";
+import { Library } from "./Library";
+import { QuickAdd } from "./QuickAdd";
+import { RightPanel } from "./RightPanel";
 
-const LAYOUT_CONFIG = {
-  MIN_WIDTH: 1280,
-  SIDEBAR_WIDTH: 288, // w-72
-  CODE_VIEWER_WIDTH: 500,
-} as const;
+export function AppShell() {
+  const { isCourseMode, showLessonViewer, currentCourse } = useCourseStore();
+  const { libraryOpen, outputOpen } = useUiStore();
 
-interface AppShellProps {
-  palette?: ReactNode;
-  canvas?: ReactNode;
-  codeViewer?: ReactNode;
-  className?: string;
-  nodes?: Node[];
-  edges?: Edge[];
-  onImportProject?: (data: { nodes: Node[]; edges: Edge[] }) => void;
-  onClearAll?: () => void;
-}
+  const output = !isCourseMode ? (
+    <RightPanel />
+  ) : !currentCourse ? (
+    <CourseSelector />
+  ) : showLessonViewer ? (
+    <LessonViewer />
+  ) : (
+    <CoursePrompt />
+  );
 
-export function AppShell({
-  palette,
-  canvas,
-  codeViewer,
-  className,
-  nodes = [],
-  edges = [],
-  onImportProject,
-  onClearAll,
-}: AppShellProps) {
-  const { 
-    isCourseMode, 
-    showLessonViewer, 
-    currentCourse 
-  } = useCourseStore();
   return (
-    <div
-      className={cn(
-        "flex flex-col h-screen bg-chrome text-ink",
-        className
-      )}
-      style={{ minWidth: LAYOUT_CONFIG.MIN_WIDTH }}
-    >
-      <AppHeader
-        nodes={nodes}
-        edges={edges}
-        onImportProject={onImportProject}
-        onClearAll={onClearAll}
-      />
-
-      <div className="flex flex-1 overflow-hidden">
-        <aside
-          className="flex-shrink-0 border-r border-rule bg-chrome"
-          style={{ width: LAYOUT_CONFIG.SIDEBAR_WIDTH }}
-        >
-          <div className="h-full overflow-hidden">
-            {isCourseMode && !currentCourse ? <CourseSelector /> : palette}
-          </div>
-        </aside>
-
-        <main className="min-w-0 flex-grow bg-sunken">
-          <div className="h-full">{canvas}</div>
-        </main>
-
-        <aside
-          className="flex-shrink-0 border-l border-rule bg-chrome"
-          style={{ width: LAYOUT_CONFIG.CODE_VIEWER_WIDTH }}
-        >
-          <div className="h-full overflow-hidden">
-            {isCourseMode ? (
-              showLessonViewer ? <LessonViewer /> : <CoursePrompt />
-            ) : (
-              codeViewer
-            )}
-          </div>
-        </aside>
+    <div className="flex h-dvh flex-col bg-paper text-ink">
+      <AppHeader />
+      <div className="relative flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <main className="min-h-0 flex-1">
+            <CanvasEditor />
+          </main>
+          {libraryOpen && <Library />}
+        </div>
+        {outputOpen && (
+          <aside
+            aria-label="Code and inspector"
+            className="z-20 w-[380px] max-w-full shrink-0 overflow-hidden border-l border-rule-soft bg-chrome max-lg:absolute max-lg:inset-y-0 max-lg:right-0"
+          >
+            {output}
+          </aside>
+        )}
       </div>
+      <QuickAdd />
     </div>
   );
 }

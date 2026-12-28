@@ -36,14 +36,15 @@ Drag, drop, connect. It's like LEGO but for tensors.
 - **Layer Cheat Sheets**: Hover over any block to see what it actually does *(no PhD required)*
 
 ### 🎭 **The Interface**
-- **Custom Pointer**: A drawn cursor that switches to a grab hand over the
-  canvas and tells you what dragging will do
-- **Husk Platinum**: A light theme built on four surface materials, with
-  Departure Mono kept for the technical voice
-- **Readable by default**: Every rendered text pair meets WCAG AA
+- **Every layer shows its output**: A sample digit runs through your network and
+  each layer draws what it computes. The weights are random until you train
+- **Edit in place**: Move a slider and every layer after it redraws
+- **Quick add**: Press Cmd or Ctrl + K, or point at a wire, to add a layer
+- **Readable by default**: Text colours meet WCAG AA on every surface
 
 ### 🔧 **Quality-of-Life Magic**
 - **Export to JSON**: Save your work, share with teammates
+- **Autosave**: Your network is still there when you come back
 - **Undo/Redo**: We all make mistakes (looking at you, accidental Dropout=0.99)
 - **Templates**: Pre-built architectures so you don't start from scratch
 
@@ -76,12 +77,12 @@ npm run dev
 
 ## 📖 How It Works
 
-1. **Drag layers** from the palette onto the canvas
-2. **Connect them** by dragging between nodes
+1. **Click layers** in the library to chain them, or drag them onto the stage
+2. **Connect them** by dragging from the right side of one to the left of another
 3. **Watch the code** generate in real-time on the right
 4. **Copy & run** in your Jupyter notebook or Python script
 
-**Pro tip:** Use the Mini-Map (bottom right) to navigate complex architectures. Your future self will thank you.
+**Pro tip:** Press Shift + T to tidy the layout and Shift + F to fit it on screen. Your future self will thank you.
 
 ---
 
@@ -97,30 +98,12 @@ npm run dev
 
 ---
 
-## 🎨 Design system — Husk Platinum
+## 🎨 Design
 
-The UI runs on a light theme built from four surface materials, each with a
-fixed job. Every colour is an OKLCH token in `src/styles/tokens.css`, wired to
-utility names in `tailwind.config.js`; no component hardcodes a colour.
-
-| Material | Lightness | Used for |
-| --- | --- | --- |
-| `sunken` | 84.5 | the canvas well |
-| `paper` | 93.2 | recessed things: inputs, chips, tab tracks |
-| `chrome` | 98.4 | header, sidebar, right panel |
-| `raised` | 99.4 | cards, nodes, menus |
-
-Greys carry a little cool chroma (hue 255) so they read as chosen rather than
-dead, and nothing is pure `#fff` or `#000`. Type is Geist for the interface and
-Departure Mono for the technical voice — layer parameters, generated code, the
-wordmark.
-
-**Contrast.** Every rendered text node is checked against its effective
-background; the app currently passes WCAG AA on all 83 of them.
-
-**Motion.** Five primitives, all reporting state rather than decorating:
-`pulse`, `fade-in`, `spin`, the canvas grid, and the dialog transitions.
-`prefers-reduced-motion` collapses them.
+A dark editor where the network is the picture: everything that is not data
+stays quiet. The rules are in [design.md](design.md), the colours in
+`src/styles/tokens.css`, and the forward pass behind the pictures in
+`src/lib/activations`.
 
 ---
 
@@ -134,7 +117,7 @@ what the architecture on the canvas actually costs.
 - Output shape and activation bytes per layer, from the same shape inference
   the canvas uses for validation, so the two cannot disagree
 - Model totals: parameters, weight storage and activation memory at float32
-- A tensor glyph per layer, scaled against the largest in the model
+- The output of each layer for the current sample
 
 Numbers are labelled with their provenance and nothing is invented: a layer
 type the module does not model reports "not modelled", and a layer that shape
@@ -142,8 +125,8 @@ inference never reached reports "not connected". Those are different failures
 and the totals report them separately, so a partial total never reads as a
 complete one.
 
-Verified against LeNet — 832 / 51,264 / 376,440 / 10,164 = **438,700
-parameters**, matching Keras.
+Verified against LeNet: 832 / 51,264 / 376,440 / 10,164 / 850 = **439,550
+parameters**, matching both the Keras and PyTorch models it generates.
 
 ---
 

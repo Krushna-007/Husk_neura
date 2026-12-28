@@ -1,305 +1,107 @@
-/**
- * Visual flow editor for neural network architectures
- *
- * Drag layers from palette, connect them visually, and generate code.
- * Uses React Flow with Zustand for state management.
- */
-
-import { useCallback, useState, useEffect } from "react";
-
+/** The stage: the network, left to right, with its status and tools. */
+import { useCallback, useEffect, useRef, type DragEvent } from "react";
 import {
-  ReactFlow,
-  ReactFlowProvider,
-  Background,
-  Controls,
   MiniMap,
-  BackgroundVariant,
-  ConnectionLineType,
+  ReactFlow,
+  useReactFlow,
+  type Connection,
+  type Edge,
+  type EdgeTypes,
+  type NodeTypes,
 } from "@xyflow/react";
-import type {
-  Node,
-  NodeTypes,
-  EdgeTypes,
-  ReactFlowInstance,
-  XYPosition,
-} from "@xyflow/react";
-
 import "@xyflow/react/dist/style.css";
 
-import { LayerNode } from "./LayerNode";
-import { DeletableEdge } from "./DeletableEdge";
-import { CopyPasteControls } from "./CopyPasteControls";
-import { getDefaultParams } from "../lib/layers/parameters";
-import { getTemplateById } from "../lib/templates";
 import { useFlowStore } from "../lib/flow-store";
-import { cn } from "../lib/utils";
-
-// Custom HuskML attribution component
-const HuskMLAttribution = () => {
-  return (
-    <a
-      href="https://huskml.maverickspectrum.com"
-      target="_blank"
-      rel="noopener noreferrer"
-      className="absolute right-2 top-2 select-none font-mono text-xs text-ink-2 transition-colors duration-150 ease-out-soft hover:text-ink"
-    >
-      HuskML
-    </a>
-  );
-};
-
-// Flow editor configuration
-const FLOW_CONFIG = {
-  // Husk Platinum: canvas reads as paper, ruled with hairlines.
-  BACKGROUND: {
-    GAP: 25,
-    SIZE: 1,
-    // Read from the token layer so the canvas can never drift from the theme.
-    COLOR: "var(--color-grid)",
-    SECONDARY_COLOR: "var(--color-sunken)",
-    PATTERN_COLOR: "var(--color-rule)",
-    ANIMATION_DURATION: "20s"
-  },
-  EDGE: {
-    STROKE_WIDTH: 1.5,
-    STROKE_COLOR: "var(--color-ink-muted)",
-    ANIMATED_STROKE: "rgba(99, 102, 241, 0.5)",
-    SELECTED_STROKE: "rgba(99, 102, 241, 0.8)",
-    HOVER_STROKE: "rgba(129, 140, 248, 0.7)"
-  },
-} as const;
+import { closesLoop } from "../lib/graph-edit";
+import { useGraphActions } from "../lib/use-graph-actions";
+import { DeletableEdge } from "./DeletableEdge";
+import { EmptyStage } from "./EmptyStage";
+import { LayerBar } from "./LayerBar";
+import { LayerNode } from "./LayerNode";
+import { StageStatus } from "./StageStatus";
+import { StageTools } from "./StageTools";
 
 const nodeTypes: NodeTypes = { layerNode: LayerNode };
-const edgeTypes: EdgeTypes = {
-  smoothstep: DeletableEdge,
-};
+const edgeTypes: EdgeTypes = { smoothstep: DeletableEdge };
 
-/**
- * Props for CanvasEditor component
- */
-interface CanvasEditorProps {
-  className?: string;
-}
+/** Below this the whole network fits on screen and a map only adds clutter. */
+const MINIMAP_FROM = 12;
 
-function CanvasEditorInner({ className = "" }: CanvasEditorProps) {
-  const {
-    nodes,
-    edges,
-    onNodesChange: handleNodesChange,
-    onEdgesChange: handleEdgesChange,
-    onConnect: handleConnect,
-    addNode,
-    addNodesAndEdges,
-  } = useFlowStore();
+export function CanvasEditor() {
+  const { nodes, edges, onNodesChange } = useFlowStore();
+  const { screenToFlowPosition, getViewport, setViewport } = useReactFlow();
+  const stageRef = useRef<HTMLDivElement>(null);
+  const actions = useGraphActions();
 
-  const [reactFlowInstance, setReactFlowInstance] =
-    useState<ReactFlowInstance | null>(null);
-
-  // Prevent accidental node deletion to preserve network integrity
+  // Opening a panel or resizing the window keeps the same layers in the middle.
   useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Delete" || event.key === "Backspace") {
-        const target = event.target as HTMLElement;
+    const stage = stageRef.current;
+    if (!stage) return;
+    let { clientWidth: width, clientHeight: height } = stage;
+    const observer = new ResizeObserver(() => {
+      const x = (stage.clientWidth - width) / 2;
+      const y = (stage.clientHeight - height) / 2;
+      ({ clientWidth: width, clientHeight: height } = stage);
+      if (x === 0 && y === 0) return;
+      const viewport = getViewport();
+      void setViewport({ ...viewport, x: viewport.x + x, y: viewport.y + y });
+    });
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [getViewport, setViewport]);
 
-        // Allow deletion in input fields
-        if (
-          target &&
-          (target.tagName === "INPUT" ||
-            target.tagName === "TEXTAREA" ||
-            target.contentEditable === "true")
-        ) {
-          return;
-        }
-
-        // Block delete operations to preserve network structure
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown, true);
-    return () => document.removeEventListener("keydown", handleKeyDown, true);
-  }, []);
-
-  const handleDragOver = useCallback((event: React.DragEvent) => {
+  const handleDragOver = useCallback((event: DragEvent) => {
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
   }, []);
 
-  const handleDrop = useCallback(
-    (event: React.DragEvent) => {
-      event.preventDefault();
+  const handleDrop = (event: DragEvent) => {
+    event.preventDefault();
+    const position = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const layerType = event.dataTransfer.getData("layerType");
+    const templateId = event.dataTransfer.getData("templateId");
+    if (layerType) actions.dropLayer(layerType, position);
+    else if (templateId) actions.addTemplate(templateId, position);
+  };
 
-      if (!reactFlowInstance) return;
-
-      const reactFlowBounds = event.currentTarget.getBoundingClientRect();
-      const layerType = event.dataTransfer.getData("layerType");
-      const templateId = event.dataTransfer.getData("templateId");
-
-      const position: XYPosition = reactFlowInstance.screenToFlowPosition({
-        x: event.clientX - reactFlowBounds.left,
-        y: event.clientY - reactFlowBounds.top,
-      });
-
-      if (layerType) {
-        // Handle single layer drop
-        const newNode: Node = {
-          id: `${layerType.toLowerCase()}-${Date.now()}`,
-          type: "layerNode",
-          position,
-          data: {
-            type: layerType,
-            params: getDefaultParams(layerType),
-          },
-        };
-
-        addNode(newNode);
-      } else if (templateId) {
-        // Handle template drop
-        const template = getTemplateById(templateId);
-        if (!template) return;
-
-        const timestamp = Date.now();
-        const nodeIdMap = new Map<string, string>();
-
-        // Create new nodes with unique IDs and adjusted positions
-        const newNodes: Node[] = template.network.nodes.map((templateNode) => {
-          const nodeData = templateNode.data as {
-            type: string;
-            params: Record<string, unknown>;
-          };
-          const newId = `${nodeData.type.toLowerCase()}-${timestamp}-${Math.random()
-            .toString(36)
-            .substr(2, 9)}`;
-          nodeIdMap.set(templateNode.id, newId);
-
-          return {
-            id: newId,
-            type: "layerNode",
-            position: {
-              x: position.x + templateNode.position.x,
-              y: position.y + templateNode.position.y,
-            },
-            data: {
-              type: nodeData.type,
-              params: nodeData.params || getDefaultParams(nodeData.type),
-            },
-          };
-        });
-
-        // Create new edges with updated node IDs
-        const newEdges = template.network.edges
-          .map((templateEdge) => {
-            const sourceId = nodeIdMap.get(templateEdge.source);
-            const targetId = nodeIdMap.get(templateEdge.target);
-
-            if (!sourceId || !targetId) return null;
-
-            return {
-              id: `${sourceId}-${targetId}`,
-              source: sourceId,
-              target: targetId,
-              type: "smoothstep" as const,
-              style: { strokeWidth: 2, stroke: "#6b7280" },
-            };
-          })
-          .filter((edge): edge is NonNullable<typeof edge> => edge !== null);
-
-        // Add all nodes and edges at once
-        addNodesAndEdges(newNodes, newEdges);
-      }
-    },
-    [reactFlowInstance, addNode, addNodesAndEdges]
-  );
+  const isValidConnection = ({ source, target }: Connection | Edge) =>
+    !closesLoop(edges, source, target);
 
   return (
-    <div className={cn("h-full w-full", className)}>
+    <div ref={stageRef} className="relative h-full w-full">
       <ReactFlow
         nodes={nodes}
         edges={edges}
-        onNodesChange={handleNodesChange}
-        onEdgesChange={handleEdgesChange}
-        onConnect={handleConnect}
-        onInit={setReactFlowInstance}
+        onNodesChange={onNodesChange}
+        onEdgesChange={actions.changeEdges}
+        onConnect={({ source, target }) => actions.connect(source, target)}
+        isValidConnection={isValidConnection}
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        fitView
-        proOptions={{ hideAttribution: true }}
-        deleteKeyCode={[]}
+        onInit={actions.open}
+        minZoom={0.2}
+        connectionRadius={36}
+        deleteKeyCode={["Delete", "Backspace"]}
         multiSelectionKeyCode={["Control", "Meta"]}
-        connectionLineType={ConnectionLineType.SmoothStep}
-        defaultEdgeOptions={{
-          type: "smoothstep",
-          style: {
-            strokeWidth: FLOW_CONFIG.EDGE.STROKE_WIDTH,
-            stroke: FLOW_CONFIG.EDGE.STROKE_COLOR,
-          },
-          animated: false,
-        }}
+        proOptions={{ hideAttribution: true }}
       >
-        <Controls
-          className="rounded-md border border-rule bg-raised text-ink shadow-md"
-          showZoom={true}
-          showFitView={true}
-          fitViewOptions={{ duration: 800, padding: 0.2 }}
-        />
-        <MiniMap
-          className="bg-zinc-900/80 border border-zinc-800 rounded-md backdrop-blur-sm transition-colors duration-150 hover:bg-zinc-900/90 hover:shadow-lg"
-          nodeColor={(node) => {
-            const type = (node.data as any)?.type?.toLowerCase() || '';
-            if (type.includes('input')) return '#3B82F6';
-            if (type.includes('output')) return '#10B981';
-            if (type.includes('conv')) return '#8B5CF6';
-            if (type.includes('pool')) return '#F59E0B';
-            if (type.includes('dense')) return '#EC4899';
-            return '#6B7280';
-          }}
-          nodeStrokeWidth={3}
-          nodeBorderRadius={2}
-          maskColor="rgba(0, 0, 0, 0.7)"
-          onClick={(_event, position) => {
-            if (reactFlowInstance) {
-              const transform = reactFlowInstance.getViewport();
-              reactFlowInstance.setViewport({
-                x: -position.x + window.innerWidth / 2,
-                y: -position.y + window.innerHeight / 2,
-                zoom: transform.zoom,
-              }, { duration: 800 });
-            }
-          }}
-        />
-        <CopyPasteControls />
-        <HuskMLAttribution />
-        <Background
-          variant={BackgroundVariant.Lines}
-          gap={FLOW_CONFIG.BACKGROUND.GAP}
-          size={FLOW_CONFIG.BACKGROUND.SIZE}
-          color={FLOW_CONFIG.BACKGROUND.COLOR}
-          style={{
-            backgroundColor: FLOW_CONFIG.BACKGROUND.SECONDARY_COLOR,
-            backgroundImage: `
-              radial-gradient(${FLOW_CONFIG.BACKGROUND.PATTERN_COLOR} 1px, transparent 1px),
-              radial-gradient(${FLOW_CONFIG.BACKGROUND.PATTERN_COLOR} 1px, transparent 1px)
-            `,
-            backgroundSize: '50px 50px',
-            backgroundPosition: '0 0, 25px 25px',
-            animation: `backgroundScroll ${FLOW_CONFIG.BACKGROUND.ANIMATION_DURATION} linear infinite`,
-          }}
-        />
+        {nodes.length >= MINIMAP_FROM && (
+          <MiniMap
+            position="top-right"
+            className="!mt-14 max-sm:hidden"
+            pannable
+            zoomable
+            ariaLabel="Map of the network"
+            nodeColor="var(--color-ink-faint)"
+            style={{ width: 176, height: 72 }}
+          />
+        )}
       </ReactFlow>
+      {nodes.length === 0 ? <EmptyStage /> : <StageStatus />}
+      <StageTools />
+      <LayerBar />
     </div>
-  );
-}
-
-/**
- * Main CanvasEditor component with ReactFlow provider
- */
-export function CanvasEditor(props: CanvasEditorProps) {
-  return (
-    <ReactFlowProvider>
-      <CanvasEditorInner {...props} />
-    </ReactFlowProvider>
   );
 }

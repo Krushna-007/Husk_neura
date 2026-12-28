@@ -12,6 +12,15 @@
 
 import { parseTupleOrNumber } from "./utils";
 import type { LayerObject } from "./dag-parser";
+import {
+  activationModule,
+  featuresOf,
+  formatPair,
+  inputDimsOf,
+  parsePair,
+  poolingCode,
+  samePadding,
+} from "./pytorch-helpers";
 
 // ============================================================================
 // ACTIVATION CONSTANTS
@@ -95,9 +104,15 @@ export interface LayerMetadata {
 }
 
 export interface PyTorchCodeResult {
-  init: string;      // Code for __init__ method
-  forward: string;   // Code for forward method
-  imports: string[]; // Required imports
+  /** `self.layer = nn.X(...)` lines; extra modules are `self.layer_<suffix>`. */
+  init: string;
+  /** `x = ...` lines. The generator renames `self.layer` and wires `x`. */
+  forward: string;
+  imports: string[];
+  /** True when the forward pass cannot be expressed inside nn.Sequential. */
+  moduleOnly?: boolean;
+  /** Comment printed above the layer. */
+  note?: string;
 }
 
 export interface CodeGenerator {
@@ -119,6 +134,39 @@ export interface LayerDefinition {
   generateCode: CodeGenerator;
   supportsMultiplier?: boolean;
   supportsActivation?: boolean;
+}
+
+/** LSTM and GRU differ only in name for code generation. */
+function recurrentPyTorch(
+  type: "LSTM" | "GRU",
+  params: Record<string, unknown>
+): PyTorchCodeResult {
+  const units = Number(params.units) || 50;
+  const dropout = Number(params.dropout) || 0;
+  const inputSize = featuresOf(inputDimsOf(params)) ?? 128;
+  const init: string[] = [];
+  const forward: string[] = [];
+
+  if (dropout > 0) {
+    // Keras drops the layer's inputs; nn.LSTM's own dropout only acts
+    // between stacked layers, so it would do nothing here.
+    init.push(`self.layer_dropout = nn.Dropout(p=${dropout})`);
+    forward.push("x = self.layer_dropout(x)");
+  }
+  init.push(
+    `self.layer = nn.${type}(input_size=${inputSize}, hidden_size=${units}, batch_first=True)`
+  );
+  forward.push("x, _ = self.layer(x)");
+  if (String(params.return_sequences) !== "true") {
+    forward.push("x = x[:, -1, :]  # Keep the last timestep");
+  }
+
+  return {
+    init: init.join("\n"),
+    forward: forward.join("\n"),
+    imports: ["torch.nn"],
+    moduleOnly: true,
+  };
 }
 
 // ============================================================================
@@ -504,15 +552,15 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
       const outputType = String(params.outputType || "multiclass");
       switch (outputType) {
         case "multiclass":
-          return [Number(params.numClasses) || 10];
+          return [...inputShape.slice(0, -1), Number(params.numClasses) || 10];
         case "binary":
-          return [1];
+          return [...inputShape.slice(0, -1), 1];
         case "regression":
-          return [Number(params.units) || 1];
+          return [...inputShape.slice(0, -1), Number(params.units) || 1];
         case "multilabel":
-          return [Number(params.units) || 1];
+          return [...inputShape.slice(0, -1), Number(params.units) || 1];
         default:
-          return [10];
+          return [...inputShape.slice(0, -1), 10];
       }
     },
     generateCode: {
@@ -547,37 +595,28 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
       },
       pytorch: (params) => {
         const outputType = String(params.outputType || "multiclass");
-        let units: number;
-
-        switch (outputType) {
-          case "multiclass":
-            units = Number(params.numClasses) || 10;
-            break;
-          case "binary":
-            units = 1;
-            break;
-          case "regression":
-            units = Number(params.units) || 1;
-            break;
-          case "multilabel":
-            units = Number(params.units) || 1;
-            break;
-          default:
-            units = 10;
-        }
-
-        // Use computed input dimension
-        const inputDim = Number(params._inputDim) || 128;
-        
-        const initCode = `self.output = nn.Linear(${inputDim}, ${units})`;
-        const forwardCode = "x = self.output(x)";
-
-        const imports = ["torch.nn"];
+        const units =
+          outputType === "binary"
+            ? 1
+            : outputType === "multiclass"
+            ? Number(params.numClasses) || 10
+            : Number(params.units) || 1;
+        const loss = {
+          multiclass: "nn.CrossEntropyLoss",
+          binary: "nn.BCEWithLogitsLoss",
+          multilabel: "nn.BCEWithLogitsLoss",
+          regression: "nn.MSELoss",
+        }[outputType];
+        const inFeatures = featuresOf(inputDimsOf(params)) ?? 128;
 
         return {
-          init: initCode,
-          forward: forwardCode,
-          imports
+          note:
+            outputType === "regression"
+              ? `Train with ${loss}`
+              : `Returns raw logits: train with ${loss ?? "nn.CrossEntropyLoss"}`,
+          init: `self.layer = nn.Linear(${inFeatures}, ${units})`,
+          forward: "x = self.layer(x)",
+          imports: ["torch.nn"],
         };
       },
     },
@@ -650,8 +689,9 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
       const inputShape = inputShapes[0];
       if (inputShape.length > 2) return null; // Dense needs flat input
 
+      // Dense acts on the last axis, so a sequence keeps its length.
       const units = Number(params.units) || 128;
-      return [units];
+      return [...inputShape.slice(0, -1), units];
     },
     generateCode: {
       keras: (params: Record<string, unknown>) => {
@@ -671,27 +711,13 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
       },
       pytorch: (params: Record<string, unknown>) => {
         const units = Number(params.units) || 128;
-        const activation = String(params.activation) || "linear";
         const useBias = String(params.use_bias) !== "false";
-
-        // Use computed input dimension or fallback
-        const inputDim = Number(params._inputDim) || 784;
-        
-        const initCode = `self.fc = nn.Linear(${inputDim}, ${units}, bias=${useBias ? 'True' : 'False'})`;
-        
-        let forwardCode = "x = self.fc(x)";
-        // For PyTorch best practices, don't include activation in forward for Sequential
-        // Activation will be handled separately
-        
-        const imports = ["torch.nn"];
-        if (activation !== "linear" && activation !== "none") {
-          imports.push("torch.nn.functional");
-        }
+        const inFeatures = featuresOf(inputDimsOf(params)) ?? 784;
 
         return {
-          init: initCode,
-          forward: forwardCode,
-          imports
+          init: `self.layer = nn.Linear(${inFeatures}, ${units}, bias=${useBias ? "True" : "False"})`,
+          forward: "x = self.layer(x)",
+          imports: ["torch.nn"],
         };
       },
     },
@@ -850,35 +876,39 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
       },
       pytorch: (params) => {
         const filters = Number(params.filters) || 32;
-        const kernelSizeStr = String(params.kernel_size) || "(3,3)";
-        const stridesStr = String(params.strides) || "(1,1)";
-        const padding = String(params.padding) || "same";
+        const kernel = parsePair(params.kernel_size, 3);
+        const stride = parsePair(params.strides, 1);
         const useBias = String(params.use_bias) !== "false";
+        const dims = inputDimsOf(params);
+        const inChannels = featuresOf(dims) ?? 3;
 
-        // Parse kernel size and strides from string format "(3,3)" to number
-        const kernelSize = kernelSizeStr.replace(/[()]/g, '').split(',').map(s => parseInt(s.trim()))[0] || 3;
-        const stride = stridesStr.replace(/[()]/g, '').split(',').map(s => parseInt(s.trim()))[0] || 1;
-        
-        // Convert Keras padding to PyTorch padding
-        let paddingValue: number;
-        if (padding === "same") {
-          paddingValue = Math.floor(kernelSize / 2);
-        } else {
-          paddingValue = 0;
+        const init: string[] = [];
+        const forward: string[] = [];
+        let padding = "0";
+
+        if (String(params.padding || "same") === "same") {
+          const [top, bottom] = samePadding(dims[1] ?? 0, kernel[0], stride[0]);
+          const [left, right] = samePadding(dims[2] ?? 0, kernel[1], stride[1]);
+          if (top === bottom && left === right) {
+            padding = formatPair([top, left]);
+          } else if (stride[0] === 1 && stride[1] === 1) {
+            padding = "'same'";
+          } else {
+            // Keras pads unevenly here, which nn.Conv2d cannot express.
+            init.push(`self.layer_pad = nn.ZeroPad2d((${left}, ${right}, ${top}, ${bottom}))`);
+            forward.push("x = self.layer_pad(x)");
+          }
         }
 
-        // Use computed input channels or fallback
-        const inChannels = Number(params._inputChannels) || 3;
-        
-        const initCode = `self.conv2d = nn.Conv2d(${inChannels}, ${filters}, kernel_size=${kernelSize}, stride=${stride}, padding=${paddingValue}, bias=${useBias ? 'True' : 'False'})`;
-        const forwardCode = "x = self.conv2d(x)";
-
-        const imports = ["torch.nn"];
+        init.push(
+          `self.layer = nn.Conv2d(${inChannels}, ${filters}, kernel_size=${formatPair(kernel)}, stride=${formatPair(stride)}, padding=${padding}, bias=${useBias ? "True" : "False"})`
+        );
+        forward.push("x = self.layer(x)");
 
         return {
-          init: initCode,
-          forward: forwardCode,
-          imports
+          init: init.join("\n"),
+          forward: forward.join("\n"),
+          imports: ["torch.nn"],
         };
       },
     },
@@ -1282,28 +1312,7 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
         return `MaxPool2D(pool_size=${poolSize}${strides}, padding='${padding}')`;
       },
       pytorch: (params) => {
-        const poolSizeStr = String(params.pool_size) || "(2,2)";
-        const stridesStr = String(params.strides) || poolSizeStr;
-        const padding = String(params.padding) || "valid";
-
-        // Parse pool size and strides
-        const poolSize = poolSizeStr.replace(/[()]/g, '').split(',').map(s => parseInt(s.trim()))[0] || 2;
-        const stride = stridesStr.replace(/[()]/g, '').split(',').map(s => parseInt(s.trim()))[0] || poolSize;
-        
-        // Convert padding
-        let paddingValue = 0;
-        if (padding === "same") {
-          paddingValue = Math.floor(poolSize / 2);
-        }
-
-        const initCode = `self.maxpool2d = nn.MaxPool2d(kernel_size=${poolSize}, stride=${stride}, padding=${paddingValue})`;
-        const forwardCode = "x = self.maxpool2d(x)";
-
-        return {
-          init: initCode,
-          forward: forwardCode,
-          imports: ["torch.nn"]
-        };
+        return poolingCode("MaxPool2d", params);
       },
     },
   },
@@ -1408,28 +1417,7 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
         return `AveragePooling2D(pool_size=${poolSize}${strides}, padding='${padding}')`;
       },
       pytorch: (params) => {
-        const poolSizeStr = String(params.pool_size) || "(2,2)";
-        const stridesStr = String(params.strides) || poolSizeStr;
-        const padding = String(params.padding) || "valid";
-
-        // Parse pool size and strides
-        const poolSize = poolSizeStr.replace(/[()]/g, '').split(',').map(s => parseInt(s.trim()))[0] || 2;
-        const stride = stridesStr.replace(/[()]/g, '').split(',').map(s => parseInt(s.trim()))[0] || poolSize;
-        
-        // Convert padding
-        let paddingValue = 0;
-        if (padding === "same") {
-          paddingValue = Math.floor(poolSize / 2);
-        }
-
-        const initCode = `self.avgpool2d = nn.AvgPool2d(kernel_size=${poolSize}, stride=${stride}, padding=${paddingValue})`;
-        const forwardCode = "x = self.avgpool2d(x)";
-
-        return {
-          init: initCode,
-          forward: forwardCode,
-          imports: ["torch.nn"]
-        };
+        return poolingCode("AvgPool2d", params);
       },
     },
   },
@@ -1479,13 +1467,10 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
     generateCode: {
       keras: () => "GlobalAveragePooling2D()",
       pytorch: () => {
-        const initCode = "self.global_avgpool = nn.AdaptiveAvgPool2d(1)";
-        const forwardCode = "x = self.global_avgpool(x)\n        x = torch.flatten(x, 1)";
-
         return {
-          init: initCode,
-          forward: forwardCode,
-          imports: ["torch.nn", "torch"]
+          init: "self.layer = nn.AdaptiveAvgPool2d(1)\nself.layer_flatten = nn.Flatten()",
+          forward: "x = self.layer(x)\nx = self.layer_flatten(x)",
+          imports: ["torch.nn"],
         };
       },
     },
@@ -1560,15 +1545,21 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
         return `Reshape((${targetShape}))`;
       },
       pytorch: (params) => {
-        const targetShape = String(params.target_shape) || "-1, 784";
-        
-        const initCode = `# Reshape will be done in forward pass`;
-        const forwardCode = `x = x.view(x.size(0), ${targetShape})  # Keep batch dimension`;
-        
+        const targetShape = String(params.target_shape || "-1, 784");
+        const forward: string[] = [];
+        // Keras reshapes channels-last data, so match its element order.
+        if (inputDimsOf(params).length === 3) {
+          forward.push("x = x.permute(0, 2, 3, 1)");
+        }
+        forward.push(`x = x.reshape(x.size(0), ${targetShape})`);
+        if (targetShape.split(",").length === 3) {
+          forward.push("x = x.permute(0, 3, 1, 2)");
+        }
         return {
-          init: initCode,
-          forward: forwardCode,
-          imports: []
+          init: "",
+          forward: forward.join("\n"),
+          imports: ["torch"],
+          moduleOnly: true,
         };
       },
     },
@@ -1903,20 +1894,11 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
       pytorch: (params) => {
         const inputDim = Number(params.input_dim) || 10000;
         const outputDim = Number(params.output_dim) || 128;
-        const maskZero = String(params.mask_zero) === "true";
-
-        let initCode = `self.embedding = nn.Embedding(${inputDim}, ${outputDim}`;
-        if (maskZero) {
-          initCode += ", padding_idx=0";
-        }
-        initCode += ")";
-
-        const forwardCode = "x = self.embedding(x)";
-
+        const padding = String(params.mask_zero) === "true" ? ", padding_idx=0" : "";
         return {
-          init: initCode,
-          forward: forwardCode,
-          imports: ["torch.nn"]
+          init: `self.layer = nn.Embedding(${inputDim}, ${outputDim}${padding})`,
+          forward: "x = self.layer(x)",
+          imports: ["torch.nn"],
         };
       },
     },
@@ -2118,30 +2100,7 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
         return code;
       },
       pytorch: (params) => {
-        const units = Number(params.units) || 50;
-        const dropout = Number(params.dropout) || 0.0;
-        const returnSequences = String(params.return_sequences) === "true";
-        
-        // Get input features from previous layer
-        const inputSize = Number((params as any)._inputDims?.[1]) || Number((params as any)._inputDim) || 128;
-        
-        // PyTorch LSTM parameters
-        let initCode = `self.lstm = nn.LSTM(input_size=${inputSize}, hidden_size=${units}, batch_first=True`;
-        if (dropout > 0) {
-          initCode += `, dropout=${dropout}`;
-        }
-        initCode += ")";
-        
-        let forwardCode = "x, (hidden, cell) = self.lstm(x)";
-        if (!returnSequences) {
-          forwardCode += "\n        x = x[:, -1, :]  # Take last timestep";
-        }
-
-        return {
-          init: initCode,
-          forward: forwardCode,
-          imports: ["torch.nn"]
-        };
+        return recurrentPyTorch("LSTM", params);
       },
     },
   },
@@ -2370,30 +2329,7 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
         return code;
       },
       pytorch: (params) => {
-        const units = Number(params.units) || 50;
-        const dropout = Number(params.dropout) || 0.0;
-        const returnSequences = String(params.return_sequences) === "true";
-        
-        // Get input features from previous layer
-        const inputSize = Number((params as any)._inputDims?.[1]) || Number((params as any)._inputDim) || 128;
-        
-        // PyTorch GRU parameters
-        let initCode = `self.gru = nn.GRU(input_size=${inputSize}, hidden_size=${units}, batch_first=True`;
-        if (dropout > 0) {
-          initCode += `, dropout=${dropout}`;
-        }
-        initCode += ")";
-        
-        let forwardCode = "x, hidden = self.gru(x)";
-        if (!returnSequences) {
-          forwardCode += "\n        x = x[:, -1, :]  # Take last timestep";
-        }
-
-        return {
-          init: initCode,
-          forward: forwardCode,
-          imports: ["torch.nn"]
-        };
+        return recurrentPyTorch("GRU", params);
       },
     },
   },
@@ -2827,9 +2763,9 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
       keras: () => "Flatten()",
       pytorch: () => {
         return {
-          init: "# Flatten layer - no parameters needed",
-          forward: "x = torch.flatten(x, 1)  # Flatten all dims except batch",
-          imports: ["torch"]
+          init: "self.layer = nn.Flatten()",
+          forward: "x = self.layer(x)",
+          imports: ["torch.nn"],
         };
       },
     },
@@ -3091,7 +3027,8 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
           }
 
           for (let dim = 0; dim < firstShape.length; dim++) {
-            const actualAxis = axis < 0 ? firstShape.length + axis : axis;
+            // Positive Keras axes count the batch dimension.
+        const actualAxis = axis < 0 ? firstShape.length + axis : axis - 1;
             if (dim !== actualAxis && currentShape[dim] !== firstShape[dim]) {
               return {
                 isValid: false,
@@ -3134,7 +3071,8 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
 
       if (mode === "concat") {
         const axis = Number(params.axis) || -1;
-        const actualAxis = axis < 0 ? firstShape.length + axis : axis;
+        // Positive Keras axes count the batch dimension.
+        const actualAxis = axis < 0 ? firstShape.length + axis : axis - 1;
 
         if (actualAxis < 0 || actualAxis >= firstShape.length) return null;
 
@@ -3148,6 +3086,9 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
         outputShape[actualAxis] = concatDim;
         return outputShape;
       } else {
+        if (mode === "dot") {
+          return firstShape.length === 1 ? [1] : [firstShape[0], inputShapes[1][0]];
+        }
         // For element-wise operations, output shape is same as input shape
         return firstShape;
       }
@@ -3180,104 +3121,31 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
         }
       },
       pytorch: (params) => {
-        const mode = String(params.mode) || "concat";
-        
-        switch (mode) {
-          case "concat": {
-            const axis = Number(params.axis) || -1;
-            // Convert Keras axis to PyTorch dim (handle negative indexing)
-            const dim = axis === -1 ? 1 : axis + 1; // +1 because PyTorch includes batch dimension
-            
-            const initCode = `# Concatenation will be done in forward pass`;
-            const forwardCode = `x = torch.cat(inputs, dim=${dim})`;
-            
-            return {
-              init: initCode,
-              forward: forwardCode,
-              imports: ["torch"]
-            };
-          }
-          case "add": {
-            const initCode = `# Element-wise addition will be done in forward pass`;
-            const forwardCode = `x = torch.stack(inputs, dim=0).sum(dim=0)`;
-            
-            return {
-              init: initCode,
-              forward: forwardCode,
-              imports: ["torch"]
-            };
-          }
-          case "multiply": {
-            const initCode = `# Element-wise multiplication will be done in forward pass`;
-            const forwardCode = `x = torch.stack(inputs, dim=0).prod(dim=0)`;
-            
-            return {
-              init: initCode,
-              forward: forwardCode,
-              imports: ["torch"]
-            };
-          }
-          case "average": {
-            const initCode = `# Element-wise averaging will be done in forward pass`;
-            const forwardCode = `x = torch.stack(inputs, dim=0).mean(dim=0)`;
-            
-            return {
-              init: initCode,
-              forward: forwardCode,
-              imports: ["torch"]
-            };
-          }
-          case "maximum": {
-            const initCode = `# Element-wise maximum will be done in forward pass`;
-            const forwardCode = `x = torch.stack(inputs, dim=0).max(dim=0)[0]`;
-            
-            return {
-              init: initCode,
-              forward: forwardCode,
-              imports: ["torch"]
-            };
-          }
-          case "minimum": {
-            const initCode = `# Element-wise minimum will be done in forward pass`;
-            const forwardCode = `x = torch.stack(inputs, dim=0).min(dim=0)[0]`;
-            
-            return {
-              init: initCode,
-              forward: forwardCode,
-              imports: ["torch"]
-            };
-          }
-          case "subtract": {
-            const initCode = `# Element-wise subtraction will be done in forward pass`;
-            const forwardCode = `x = inputs[0] - inputs[1]  # First input minus second input`;
-            
-            return {
-              init: initCode,
-              forward: forwardCode,
-              imports: ["torch"]
-            };
-          }
-          case "dot": {
-            const initCode = `# Dot product will be done in forward pass`;
-            const forwardCode = `x = torch.sum(inputs[0] * inputs[1], dim=-1, keepdim=True)`;
-            
-            return {
-              init: initCode,
-              forward: forwardCode,
-              imports: ["torch"]
-            };
-          }
-          default: {
-            const initCode = `# Default concatenation will be done in forward pass`;
-            const forwardCode = `x = torch.cat(inputs, dim=1)`;
-            
-            return {
-              init: initCode,
-              forward: forwardCode,
-              imports: ["torch"]
-            };
-          }
-        }
+        const rank = inputDimsOf(params).length || 1;
+        const forward: Record<string, string> = {
+          add: "x = torch.stack(inputs, dim=0).sum(dim=0)",
+          multiply: "x = torch.stack(inputs, dim=0).prod(dim=0)",
+          average: "x = torch.stack(inputs, dim=0).mean(dim=0)",
+          maximum: "x = torch.stack(inputs, dim=0).amax(dim=0)",
+          minimum: "x = torch.stack(inputs, dim=0).amin(dim=0)",
+          subtract: "x = inputs[0] - inputs[1]",
+          dot:
+            rank === 1
+              ? "x = (inputs[0] * inputs[1]).sum(dim=-1, keepdim=True)"
+              : "x = torch.bmm(inputs[0], inputs[1].transpose(1, 2))",
+        };
+
+        // Keras axes count the batch dimension and put channels last.
+        const axis = Number(params.axis) || -1;
+        const kerasAxis = axis < 0 ? rank + 1 + axis : axis;
+        const dim = rank === 3 ? (kerasAxis % 3) + 1 : kerasAxis;
+
+        return {
+          init: "",
+          forward: forward[String(params.mode)] ?? `x = torch.cat(inputs, dim=${dim})`,
+          imports: ["torch"],
+          moduleOnly: true,
+        };
       },
     },
   },
@@ -3328,50 +3196,14 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
         return `Activation('${activation}')`;
       },
       pytorch: (params) => {
-        const activation = String(params.activation_function) || "relu";
-        
-        let initCode = "";
-        let forwardCode = "";
-        const imports = ["torch.nn", "torch.nn.functional"];
-
-        switch (activation) {
-          case "relu":
-            initCode = "self.activation = nn.ReLU()";
-            forwardCode = "x = self.activation(x)";
-            break;
-          case "sigmoid":
-            initCode = "self.activation = nn.Sigmoid()";
-            forwardCode = "x = self.activation(x)";
-            break;
-          case "tanh":
-            initCode = "self.activation = nn.Tanh()";
-            forwardCode = "x = self.activation(x)";
-            break;
-          case "softmax":
-            initCode = "self.activation = nn.Softmax(dim=1)";
-            forwardCode = "x = self.activation(x)";
-            break;
-          case "leaky_relu":
-            initCode = "self.activation = nn.LeakyReLU()";
-            forwardCode = "x = self.activation(x)";
-            break;
-          case "elu":
-            initCode = "self.activation = nn.ELU()";
-            forwardCode = "x = self.activation(x)";
-            break;
-          case "linear":
-            initCode = "# Linear activation (identity)";
-            forwardCode = "# x = x  # Identity - no change";
-            break;
-          default:
-            initCode = `# TODO: Implement ${activation} activation`;
-            forwardCode = `# TODO: Apply ${activation} activation`;
-        }
-
+        const module = activationModule(
+          params.activation_function || "relu",
+          inputDimsOf(params)
+        );
         return {
-          init: initCode,
-          forward: forwardCode,
-          imports: activation === "linear" ? [] : imports
+          init: module ? `self.layer = ${module}` : "",
+          forward: module ? "x = self.layer(x)" : "",
+          imports: ["torch.nn"],
         };
       },
     },
@@ -3425,9 +3257,9 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
       pytorch: (params) => {
         const rate = Number(params.rate) || 0.5;
         return {
-          init: `self.dropout = nn.Dropout(p=${rate})`,
-          forward: "x = self.dropout(x)",
-          imports: ["torch.nn"]
+          init: `self.layer = nn.Dropout(p=${rate})`,
+          forward: "x = self.layer(x)",
+          imports: ["torch.nn"],
         };
       },
     },
@@ -3547,33 +3379,23 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
         return code;
       },
       pytorch: (params) => {
-        const momentum = Number(params.momentum) || 0.99;
+        // PyTorch momentum weights the new batch, Keras weights the old average.
+        const momentum = Number((1 - (Number(params.momentum) || 0.99)).toFixed(6));
         const epsilon = Number(params.epsilon) || 0.001;
-        const center = String(params.center) !== "false";
-        const scale = String(params.scale) !== "false";
-        
-        // PyTorch momentum is 1 - Keras momentum (running average vs decay)
-        const pytorchMomentum = 1 - momentum;
-        
-        // Get number of features from input channels
-        const numFeatures = Number(params._inputChannels) || Number(params._inputDim) || 128;
-        
-        // Determine BatchNorm type based on input dimensions
-        let batchNormType = "BatchNorm1d";
-        if (params._inputDims && Array.isArray(params._inputDims)) {
-          const inputDims = params._inputDims as number[];
-          if (inputDims.length >= 3) {
-            batchNormType = "BatchNorm2d";
-          }
-        }
-        
-        const initCode = `self.batchnorm = nn.${batchNormType}(${numFeatures}, eps=${epsilon}, momentum=${pytorchMomentum}, affine=${center && scale ? 'True' : 'False'})`;
-        const forwardCode = "x = self.batchnorm(x)";
+        const affine =
+          String(params.center) !== "false" && String(params.scale) !== "false";
+        const dims = inputDimsOf(params);
+        const type = dims.length === 3 ? "BatchNorm2d" : "BatchNorm1d";
+        // BatchNorm1d expects (batch, features, steps) for sequences.
+        const isSequence = dims.length === 2;
 
         return {
-          init: initCode,
-          forward: forwardCode,
-          imports: ["torch.nn"]
+          init: `self.layer = nn.${type}(${featuresOf(dims) ?? 128}, eps=${epsilon}, momentum=${momentum}, affine=${affine ? "True" : "False"})`,
+          forward: isSequence
+            ? "x = self.layer(x.transpose(1, 2)).transpose(1, 2)"
+            : "x = self.layer(x)",
+          imports: ["torch.nn"],
+          moduleOnly: isSequence,
         };
       },
     },
@@ -4000,6 +3822,15 @@ export function getLayerTypes(): Array<{
   }));
 }
 
+/** How many times a layer repeats, from its multiplier parameter. */
+export function getRepeatCount(
+  type: string,
+  params: Record<string, unknown>
+): number {
+  if (!layerDefinitions[type]?.supportsMultiplier) return 1;
+  return Math.max(1, Math.floor(Number(params.multiplier) || 1));
+}
+
 /**
  * Generate Keras code for a layer with given parameters
  */
@@ -4094,26 +3925,4 @@ export function getMergeLayerImports(layers: LayerObject[]): string[] {
   });
 
   return Array.from(mergeImports);
-}
-
-import { categories, getCategoryColorsByKey } from "./categories";
-
-/**
- * Get layer categories with their associated layers
- */
-export function getLayerCategories() {
-  return Object.entries(categories).map(([key, category]) => {
-    const colorClasses = getCategoryColorsByKey(key);
-    const layersByCategory = getLayersByCategory(key);
-
-    return {
-      name: category.name,
-      color: category.color,
-      bgColor: colorClasses.bg,
-      borderColor: colorClasses.border,
-      textColor: colorClasses.text,
-      description: category.description,
-      layerTypes: layersByCategory.map(({ type }: { type: string }) => type),
-    };
-  });
 }

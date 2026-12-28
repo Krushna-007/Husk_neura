@@ -1,54 +1,25 @@
 import { useEffect } from "react";
+import { ReactFlowProvider } from "@xyflow/react";
+
 import { AppShell } from "./components/AppShell";
-import { CanvasEditor } from "./components/CanvasEditor";
-import BlockPalette from "./components/BlockPalette";
-import { RightPanel } from "./components/RightPanel";
 import { DeviceWarning } from "./components/DeviceWarning";
-import type { Node, Edge } from "@xyflow/react";
+import { NetworkProvider } from "./components/NetworkContext";
 import { useFlowStore } from "./lib/flow-store";
-import "./App.css";
-import "./styles/fonts.css";
-import { RetroCursor } from "./components/RetroCursor";
 
 function App() {
-  const { nodes, edges, setNodes, setEdges, initializeHistory } = useFlowStore();
+  const initializeHistory = useFlowStore((state) => state.initializeHistory);
 
-  // Initialize history when app starts
   useEffect(() => {
     initializeHistory();
   }, [initializeHistory]);
 
-  const handleClearAll = () => {
-    setNodes([]);
-    setEdges([]);
-  };
-
-  const handleImportProject = (data: { nodes: Node[]; edges: Edge[] }) => {
-    setNodes(data.nodes);
-    setEdges(data.edges);
-  };
-
-  const paletteContent = <BlockPalette />;
-
-  const canvasContent = <CanvasEditor />;
-
-  const codeViewerContent = <RightPanel />;
-
   return (
-    <>
-      <DeviceWarning />
-      <RetroCursor />
-      <AppShell
-        palette={paletteContent}
-        canvas={canvasContent}
-        codeViewer={codeViewerContent}
-        nodes={nodes}
-        edges={edges}
-        onImportProject={handleImportProject}
-        onClearAll={handleClearAll}
-      />
-
-    </>
+    <ReactFlowProvider>
+      <NetworkProvider>
+        <DeviceWarning />
+        <AppShell />
+      </NetworkProvider>
+    </ReactFlowProvider>
   );
 }
 

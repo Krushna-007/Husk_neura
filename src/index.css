@@ -1,215 +1,138 @@
 @import "./styles/tokens.css";
+@import "./styles/fonts.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Husk Platinum — light theme.
- * The previous file declared an OKLCH palette inside `@theme inline`, which is
- * Tailwind v4 syntax; this project runs Tailwind v3.3.5, so none of it emitted
- * CSS and every semantic class (bg-card, text-muted-foreground, ring-ring) was
- * silently inert. The palette now lives in :root below and is wired to utility
- * names in tailwind.config.js, so those classes finally render.
- */
-
+/* Names used by the ui/ primitives, pointed at the Neura tokens. */
 :root {
-  --radius: 0.625rem;
-
-  --background:            var(--color-paper);
-  --foreground:            var(--color-ink);
-  --card:                  var(--color-paper-raised);
-  --card-foreground:       var(--color-ink);
-  --popover:               var(--color-paper-raised);
-  --popover-foreground:    var(--color-ink);
-  --primary:               var(--color-accent);
-  --primary-foreground:    #ffffff;
-  --secondary:             var(--color-rule-soft);
-  --secondary-foreground:  var(--color-ink);
-  --muted:                 var(--color-rule-soft);
-  --muted-foreground:      var(--color-ink-muted);
-  --accent:                var(--color-rule-soft);
-  --accent-foreground:     var(--color-ink);
-  --destructive:           var(--color-danger);
-  --destructive-foreground:#ffffff;
-  --border:                var(--color-rule);
-  --input:                 var(--color-rule);
-  --ring:                  var(--color-accent);
-}
-
-/* Retained so a future dark toggle still has values to switch to.
- * Nothing applies `.dark` today. */
-.dark {
-  --background: oklch(0.05 0 0);          --foreground: oklch(0.95 0 0);
-  --card: oklch(0.1 0 0);                 --card-foreground: oklch(0.95 0 0);
-  --popover: oklch(0.1 0 0);              --popover-foreground: oklch(0.95 0 0);
-  --primary: oklch(0.8 0.15 85);          --primary-foreground: oklch(0.05 0 0);
-  --secondary: oklch(0.15 0 0);           --secondary-foreground: oklch(0.95 0 0);
-  --muted: oklch(0.15 0 0);               --muted-foreground: oklch(0.6 0 0);
-  --accent: oklch(0.15 0 0);              --accent-foreground: oklch(0.95 0 0);
-  --destructive: oklch(0.6 0.2 25);
-  --border: oklch(0.2 0 0);               --input: oklch(0.15 0 0);
-  --ring: oklch(0.8 0.15 85);
+  --background:             var(--color-chrome);
+  --foreground:             var(--color-ink);
+  --card:                   var(--color-raised);
+  --card-foreground:        var(--color-ink);
+  --popover:                var(--color-raised);
+  --popover-foreground:     var(--color-ink);
+  --primary:                var(--color-accent);
+  --primary-foreground:     var(--color-on-accent);
+  --secondary:              var(--color-rule-soft);
+  --secondary-foreground:   var(--color-ink);
+  --muted:                  var(--color-rule-soft);
+  --muted-foreground:       var(--color-ink-muted);
+  --accent:                 var(--color-rule-soft);
+  --accent-foreground:      var(--color-ink);
+  --destructive:            var(--color-danger);
+  --destructive-foreground: var(--color-on-danger);
+  --border:                 var(--color-rule);
+  --input:                  var(--color-rule);
+  --ring:                   var(--color-accent);
 }
 
 @layer base {
-  * {
-    border-color: var(--color-rule);
-  }
+  * { border-color: var(--color-rule); }
 
   body {
-    background: var(--color-paper);
+    background: var(--color-sunken);
     color: var(--color-ink);
     font-family: var(--font-body);
-    letter-spacing: var(--tracking-normal);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Display type tracks negative, the way Apple sets SF Pro. */
-  h1, h2, h3, .font-display {
-    font-family: var(--font-display);
-    letter-spacing: var(--tracking-display);
-  }
+  #root { width: 100vw; height: 100vh; overflow: hidden; }
 
-  /* Departure Mono survives as the technical voice: layer params, generated
-   * code, numeric labels. It no longer carries body copy. */
-  .font-mono, code, pre, kbd {
-    font-family: var(--font-mono);
-  }
+  h1, h2, h3, .font-display { font-weight: 500; letter-spacing: -0.015em; }
 
-  ::selection {
-    background: var(--color-accent-wash);
-    color: var(--color-ink);
-  }
-}
+  .font-mono, code, pre, kbd { font-family: var(--font-mono); }
 
-@layer base {
-  /* ---- Scrollbar ---- */
+  ::selection { background: var(--color-accent); color: var(--color-on-accent); }
+
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
   ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
   ::-webkit-scrollbar-thumb {
     background: var(--color-rule);
+    background-clip: padding-box;
+    border: 3px solid transparent;
     border-radius: var(--radius-pill);
-    border: 2px solid var(--color-paper);
   }
-  ::-webkit-scrollbar-thumb:hover { background: var(--color-ink-faint); }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--color-ink-faint); }
+}
 
-  /* ---- Cards ---- */
-  .template-card {
-    background: var(--color-paper-raised);
-    border: 1px solid var(--color-rule);
-    box-shadow: var(--shadow-sm);
-    transition: border-color var(--dur-base) var(--ease-out),
-                box-shadow    var(--dur-base) var(--ease-out),
-                transform     var(--dur-base) var(--ease-out);
+@layer components {
+  .press { transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+  .press:active { transform: scale(0.97); }
+
+  /* A picture made of values: scaled up, never smoothed. */
+  .pixels { display: block; image-rendering: pixelated; }
+
+  /* A slider that shows how far along its range it is. */
+  .slider { appearance: none; height: 20px; background: transparent; cursor: ew-resize; }
+  .slider::-webkit-slider-runnable-track {
+    height: 2px;
+    background: linear-gradient(to right, var(--color-accent) var(--fill, 0%), var(--color-rule) var(--fill, 0%));
   }
-  .template-card:hover {
-    border-color: var(--color-accent);
-    box-shadow: var(--shadow-md);
-    transform: translateY(-1px);
+  .slider::-moz-range-track { height: 2px; background: var(--color-rule); }
+  .slider::-moz-range-progress { height: 2px; background: var(--color-accent); }
+  .slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 8px;
+    height: 16px;
+    margin-top: -7px;
+    border-radius: 2px;
+    background: var(--color-ink);
   }
+  .slider::-moz-range-thumb { width: 8px; height: 16px; border: none; border-radius: 2px; background: var(--color-ink); }
+}
 
-  .hover-lift { transition: transform var(--dur-base) var(--ease-out),
-                            box-shadow var(--dur-base) var(--ease-out); }
-  .hover-lift:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+@layer utilities {
+  .animate-fade-in  { animation: fade-in var(--dur-base) var(--ease-out) backwards; }
+  .animate-rise     { animation: rise var(--dur-base) var(--ease-out) backwards; }
+  .animate-slide-up { animation: rise var(--dur-base) var(--ease-out) backwards; }
+  .animate-pop      { animation: pop var(--dur-base) var(--ease-out) backwards; }
+  @keyframes fade-in { from { opacity: 0; } }
+  @keyframes rise    { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes pop     { from { opacity: 0; scale: 0.94; } }
 
-  .hover-glow { transition: box-shadow var(--dur-slow) var(--ease-out); }
-  .hover-glow:hover { box-shadow: 0 0 0 4px var(--color-accent-wash); }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}
 
-  .layer-node { transition: border-color var(--dur-base) var(--ease-out),
-                            box-shadow   var(--dur-base) var(--ease-out); }
-
-  /* ---- Animations ---- */
-  .animate-fade-in    { animation: fadeIn var(--dur-slow) var(--ease-out); }
-  .animate-slide-up   { animation: slideUp var(--dur-base) var(--ease-out); }
-  .animate-scale-in   { animation: scaleIn var(--dur-fast) var(--ease-out); }
-  @keyframes fadeIn     { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes slideUp    { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-  @keyframes scaleIn    { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
-
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-    }
-  }
-
-  :focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
-@layer base {
-  /* ---- React Flow, themed through its own variables ----
-   * The library ships light-first; these just tune it to Husk Platinum. */
-  .react-flow {
-    --xy-background-pattern-dots-color:  var(--color-rule);
-    --xy-background-pattern-cross-color: var(--color-grid);
-    --xy-background-pattern-lines-color: var(--color-grid);
-    --xy-edge-stroke:                    var(--color-ink-muted);
-    --xy-edge-stroke-selected:           var(--color-accent);
-    --xy-connectionline-stroke:          var(--color-accent);
-    --xy-controls-button-background-color:       var(--color-paper-raised);
-    --xy-controls-button-background-color-hover: var(--color-rule-soft);
-    --xy-controls-button-color:          var(--color-ink-2);
-    --xy-controls-button-border-color:   var(--color-rule);
-    --xy-edge-label-background-color:    var(--color-paper-raised);
-  }
-
-  .react-flow {
-    box-shadow: inset 0 1px 3px rgb(16 24 40 / 0.07);
-  }
-
-  .react-flow__controls {
-    box-shadow: var(--shadow-md);
-    border-radius: var(--radius-md);
-    overflow: hidden;
-  }
-
-  .react-flow__node { outline: none !important; }
-
-  /* Selection reads as a ring on the card, so the card keeps its elevation. */
-  .react-flow__node-layerNode.selected .layer-node,
-  .react-flow__node-layerNode:focus-visible .layer-node {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-    border-radius: var(--radius-md);
-  }
-
-  /* ---- Attribution ----
-   * Replaces the React Flow wordmark with HUSKML and keeps the link
-   * clickable. The previous file spread this across 17 duplicated rule
-   * blocks; this is the same behaviour, stated once. */
-  .react-flow__attribution {
-    position: relative !important;
-    z-index: 5;
-    padding: 5px !important;
-    right: 10px !important;
-    left: auto !important;
-    background: transparent !important;
-    color: var(--color-ink-faint);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .react-flow__attribution:hover { color: var(--color-ink-muted); }
-  .react-flow__attribution::before {
-    content: "HUSKML";
-    position: absolute;
-    right: 0;
-    font-family: var(--font-mono);
-    z-index: 1;
-  }
-  .react-flow__attribution:hover::before { text-decoration: underline; }
-  .react-flow__attribution a {
-    opacity: 0;
-    position: absolute;
-    inset: 0;
-    z-index: 3;
-    display: block;
-    width: 100%;
-    height: 100%;
-    pointer-events: all !important;
-  }
+/* React Flow, through its own variables where it has them. */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-connectionline-stroke: var(--color-accent);
+  --xy-connectionline-stroke-width: 1.5;
+  --xy-minimap-background-color: var(--color-chrome);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--color-sunken) 72%, transparent);
+  --xy-selection-background-color: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  --xy-selection-border: 1px solid var(--color-accent);
 }
+.react-flow__node { outline: none; }
+.react-flow__minimap { border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-md); }
+
+/* A port is a small tab beside a picture, with a large place to grab. */
+.react-flow__handle.port {
+  width: 5px;
+  height: 22px;
+  border: none;
+  border-radius: 1px;
+  background: var(--color-rule);
+  transition: background-color var(--dur-fast) var(--ease-out), scale var(--dur-fast) var(--ease-out);
+}
+.react-flow__handle.port.source { right: -7px; }
+.react-flow__handle.port.target { left: -7px; }
+.react-flow__node:hover .port { background: var(--color-ink-faint); }
+.react-flow__handle.port::after { content: ""; position: absolute; inset: -14px -16px; }
+.react-flow__node .react-flow__handle.port:hover,
+.react-flow__handle.port.connectingfrom,
+.react-flow__handle.port.valid { background: var(--color-accent); scale: 1.3; }

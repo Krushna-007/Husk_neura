@@ -1,51 +1,36 @@
-/**
- * Right panel host — switches between the generated code and the inspector.
- * Both read the same store, so neither view can drift from the canvas.
- */
+/** What the network turns into: its code, or what it costs. */
 import { useState } from "react";
-import { Code2, Gauge } from "lucide-react";
 
-import { CodeViewer } from "./CodeViewer";
+import { CodeViewer, FRAMEWORKS, type Framework } from "./CodeViewer";
 import { ModelInspector } from "./ModelInspector";
+import { Segmented } from "./ui/segmented";
 
 type View = "code" | "inspector";
 
-const VIEWS = [
-  { id: "code" as const, label: "Code", Icon: Code2 },
-  { id: "inspector" as const, label: "Inspector", Icon: Gauge },
+const VIEWS: { value: View; label: string }[] = [
+  { value: "code", label: "Code" },
+  { value: "inspector", label: "Inspector" },
 ];
 
 export function RightPanel() {
   const [view, setView] = useState<View>("code");
+  const [framework, setFramework] = useState<Framework>("keras");
 
   return (
-    <div className="flex h-full flex-col bg-chrome">
-      <div className="shrink-0 border-b border-rule px-4 pt-3">
-        <div role="tablist" className="flex gap-1 rounded-md bg-rule-soft p-1">
-          {VIEWS.map(({ id, label, Icon }) => {
-            const selected = view === id;
-            return (
-              <button
-                key={id}
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setView(id)}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-sm px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 ease-out-soft ${
-                  selected
-                    ? "bg-raised text-ink shadow-sm"
-                    : "text-ink-muted hover:text-ink"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
-                {label}
-              </button>
-            );
-          })}
-        </div>
+    <div className="flex h-full flex-col">
+      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-rule-soft px-4">
+        <Segmented label="Output" options={VIEWS} value={view} onChange={setView} />
+        {view === "code" && (
+          <Segmented
+            label="Framework"
+            options={FRAMEWORKS}
+            value={framework}
+            onChange={setFramework}
+          />
+        )}
       </div>
-
       <div className="min-h-0 flex-1">
-        {view === "code" ? <CodeViewer /> : <ModelInspector />}
+        {view === "code" ? <CodeViewer framework={framework} /> : <ModelInspector />}
       </div>
     </div>
   );

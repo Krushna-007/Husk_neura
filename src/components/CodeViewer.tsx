@@ -1,24 +1,31 @@
-import { useState, useEffect } from "react";
+/** The network as Python, for Keras or PyTorch, ready to copy or download. */
+import { useEffect, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { python } from "@codemirror/lang-python";
-import { Check, Copy, Download, ExternalLink } from "lucide-react";
 
-import { Button } from "./ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import { Badge } from "./ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { parseGraphToDAG, type DAGResult } from "../lib/dag-parser";
 import {
-  generateKerasCode,
   generateFunctionalKerasCode,
+  generateKerasCode,
   generatePyTorchCodeFromDAG,
 } from "../lib/code-generation";
+import { codeTheme } from "../lib/code-theme";
+import { parseGraphToDAG, type DAGResult } from "../lib/dag-parser";
 import { useFlowStore } from "../lib/flow-store";
-import { cn } from "../lib/utils";
+import { downloadFile } from "../lib/project-file";
+import { useNetwork } from "./NetworkContext";
+import { Button } from "./ui/button";
+import { Icon } from "./ui/icon";
 
+export type Framework = "keras" | "pytorch";
 
+export const FRAMEWORKS: { value: Framework; label: string }[] = [
+  { value: "keras", label: "Keras" },
+  { value: "pytorch", label: "PyTorch" },
+];
 
-// Helper functions
+const EXTENSIONS = [python(), codeTheme];
+const DONE_MS = 1800;
+
 function checkIfFunctionalAPINeeded(dagResult: DAGResult): boolean {
   const hasMultipleInputs =
     dagResult.orderedNodes.filter((n) => n.type === "Input").length > 1;
@@ -37,285 +44,130 @@ function checkIfFunctionalAPINeeded(dagResult: DAGResult): boolean {
   );
 }
 
-function fallbackCopyToClipboard(text: string): void {
-  const textArea = document.createElement("textarea");
-  textArea.value = text;
-  textArea.style.position = "fixed";
-  textArea.style.left = "-999999px";
-  textArea.style.top = "-999999px";
-  document.body.appendChild(textArea);
-  textArea.focus();
-  textArea.select();
-  try {
-    document.execCommand("copy");
-  } catch (err) {
-    console.error("Fallback: Oops, unable to copy", err);
-  }
-  document.body.removeChild(textArea);
+async function generateCode(dag: DAGResult, framework: Framework): Promise<string> {
+  if (framework === "pytorch") return generatePyTorchCodeFromDAG(dag);
+  return checkIfFunctionalAPINeeded(dag)
+    ? generateFunctionalKerasCode(dag)
+    : generateKerasCode(dag.orderedNodes);
 }
 
+type Output = { code: string } | { problem: string };
 
-
-interface CodeViewerProps {
-  className?: string;
-}
-
-// Generates neural network code from visual graph (Keras or PyTorch)
-export function CodeViewer({ className }: CodeViewerProps) {
+export function CodeViewer({ framework }: { framework: Framework }) {
   const { nodes, edges } = useFlowStore();
-  const [copied, setCopied] = useState(false);
-  const [downloaded, setDownloaded] = useState(false);
-  const [framework, setFramework] = useState<'keras' | 'pytorch'>('keras');
-
-  const [code, setCode] = useState(`# HUSKML - Advanced Neural Network Builder
-# https://huskml.maverickspectrum.com
-
-# Welcome to HUSKML
-# Start building your neural network by dragging and dropping layers from the left panel
-
-import tensorflow as tf
-from tensorflow import keras
-
-# Your HUSKML model will appear here once you add layers
-model = None
-
-print("Model scaffold ready.")`);
+  const { status } = useNetwork();
+  const [output, setOutput] = useState<Output | null>(null);
+  const [done, setDone] = useState<"copy" | "copy-failed" | "download" | null>(null);
 
   useEffect(() => {
-    const generateCode = async () => {
-      if (nodes.length === 0) {
-        const welcomeMessage = framework === 'keras'
-          ? `# HUSKML - Advanced Neural Network Builder
-# https://huskml.maverickspectrum.com
-
-# Welcome to HUSKML
-# Start building your neural network by dragging and dropping layers from the left panel
-
-import tensorflow as tf
-from tensorflow import keras
-
-# Your HUSKML model will appear here once you add layers
-model = None
-
-print("Model scaffold ready.")`
-          : `# HUSKML - Advanced Neural Network Builder
-# https://huskml.maverickspectrum.com
-
-# Welcome to HUSKML
-# Start building your neural network by dragging and dropping layers from the left panel
-
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-# Your HUSKML model will appear here once you add layers
-model = None
-
-print("Model scaffold ready.")`;
-
-        setCode(welcomeMessage);
-        return;
-      }
-
-      try {
-        // Parse the graph to get the DAG structure
-        const dagResult = parseGraphToDAG(nodes, edges);
-
-        if (!dagResult.isValid) {
-          setCode(`# Error: Invalid network structure
-
-# Please fix the following issues:
-${dagResult.errors.map(error => `# - ${error}`).join('\n')}
-
-# Make sure your network has:
-# - At least one Input layer
-# - At least one Output layer  
-# - No cycles in the connections`);
-          return;
-        }
-
-        // Generate code based on selected framework
-        if (framework === 'pytorch') {
-          const generatedCode = await generatePyTorchCodeFromDAG(dagResult);
-          setCode(generatedCode);
-        } else {
-          // Keras generation (existing logic)
-          if (checkIfFunctionalAPINeeded(dagResult)) {
-            const generatedCode = await generateFunctionalKerasCode(dagResult);
-            setCode(generatedCode);
-          } else {
-            // Use Sequential API
-            const generatedCode = generateKerasCode(dagResult.orderedNodes);
-            setCode(generatedCode);
-          }
-        }
-      } catch (error) {
-        console.error("Error generating code:", error);
-        setCode(`# Error generating code: ${error}`);
-      }
+    if (nodes.length === 0) {
+      setOutput(null);
+      return;
+    }
+    const dag = parseGraphToDAG(nodes, edges);
+    if (!dag.isValid) {
+      setOutput({ problem: dag.errors.join(". ") });
+      return;
+    }
+    // Generation is async: only the latest request may answer.
+    let isCurrent = true;
+    generateCode(dag, framework)
+      .then((code) => isCurrent && setOutput({ code }))
+      .catch((error: unknown) => {
+        console.error("Code generation failed:", error);
+        if (isCurrent) setOutput({ problem: error instanceof Error ? error.message : String(error) });
+      });
+    return () => {
+      isCurrent = false;
     };
-
-    generateCode();
   }, [nodes, edges, framework]);
 
+  useEffect(() => {
+    if (!done) return;
+    const timer = window.setTimeout(() => setDone(null), DONE_MS);
+    return () => window.clearTimeout(timer);
+  }, [done]);
+
+  const code = output && "code" in output ? output.code : null;
+
   const handleCopy = () => {
-    try {
-      navigator.clipboard.writeText(code).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }).catch((error) => {
-        console.error("Failed to copy code:", error);
-        // Fallback for older browsers
-        fallbackCopyToClipboard(code);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      });
-    } catch (error) {
-      console.error("Failed to copy code:", error);
-      // Fallback for older browsers
-      fallbackCopyToClipboard(code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
+    if (!code) return;
+    setDone("copy");
+    navigator.clipboard.writeText(code).catch(() => setDone("copy-failed"));
   };
 
   const handleDownload = () => {
-    const blob = new Blob([code], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "huskml_model.py";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-
-    setDownloaded(true);
-    setTimeout(() => setDownloaded(false), 2000);
+    if (!code) return;
+    downloadFile("huskml_model.py", code, "text/x-python");
+    setDone("download");
   };
 
-  const hasContent = nodes.length > 0;
-
   return (
-    <div className={cn("flex h-full flex-col bg-chrome", className)}>
-      <Card className="border-0 bg-transparent shadow-none rounded-none flex-1 flex flex-col pt-6 pb-0 gap-0 animate-fade-in relative overflow-hidden h-full">
-        <CardHeader className="z-10 shrink-0 border-b border-rule bg-chrome pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="font-display text-[15px] font-semibold tracking-tightish text-ink">
-              Generated Code
-            </CardTitle>
-            <div className="flex items-center gap-3">
-              <Select value={framework} onValueChange={(value: 'keras' | 'pytorch') => setFramework(value)}>
-                <SelectTrigger className="h-8 w-[120px] rounded-md border-rule bg-paper-raised text-[13px] text-ink">
-                  <SelectValue placeholder="Framework" />
-                </SelectTrigger>
-                <SelectContent className="border-rule bg-paper-raised">
-                  <SelectItem value="keras" className="text-ink focus:bg-rule-soft">
-                    Keras
-                  </SelectItem>
-                  <SelectItem value="pytorch" className="text-ink focus:bg-rule-soft">
-                    PyTorch
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-              <Badge
-                variant="outline"
-                className={
-                  hasContent
-                    ? framework === 'pytorch'
-                      ? "bg-orange-50 text-orange-700 border-orange-200"
-                      : "bg-amber-50 text-amber-700 border-amber-200"
-                    : "bg-rule-soft text-ink-muted border-rule"
-                }
-              >
-                {hasContent ? (framework === 'pytorch' ? 'PyTorch Beta' : 'Keras') : "Ready"}
-              </Badge>
-            </div>
-          </div>
-        </CardHeader>
-
-        <CardContent className="flex-1 p-0 overflow-hidden relative z-0">
+    <div className="flex h-full flex-col">
+      {code && status.phase !== "ready" && (
+        <p className="shrink-0 border-b border-rule-soft px-4 py-2.5 text-[13px] leading-5 text-warn">
+          Check the network before you use this. {status.title}.
+        </p>
+      )}
+      <div className="min-h-0 flex-1">
+        {code ? (
           <CodeMirror
             value={code}
             height="100%"
-            extensions={[python()]}
-            theme="light"
+            theme="none"
+            extensions={EXTENSIONS}
             editable={false}
-            className="h-full"
-            style={{
-              fontSize: "14px",
-              fontFamily: "ui-monospace, SFMono-Regular, 'SF Mono', Consolas, 'Liberation Mono', Menlo, monospace",
-            }}
+            basicSetup={{ foldGutter: false, highlightActiveLine: false, highlightActiveLineGutter: false }}
+            className="h-full pt-2"
           />
-        </CardContent>
+        ) : (
+          <div className="grid h-full place-items-center px-10 text-center">
+            <div>
+              <p className="font-display text-lg">
+                {output ? "No code yet" : "Your code writes itself"}
+              </p>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+                {output && "problem" in output
+                  ? output.problem
+                  : "Add a layer and the Python for it appears here."}
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
 
-        <div className="shrink-0 z-10 bg-zinc-900/95 backdrop-blur-sm border-t border-zinc-800/50 p-4 pb-0 flex justify-center gap-4">
-          <Button
-            onClick={handleCopy}
-            variant="outline"
-            size="sm"
-            className={`flex-1 max-w-[200px] ${copied ? "border-green-600 text-green-700" : ""}`}
-          >
-            {copied ? (
-              <>
-                <Check className="h-4 w-4 mr-2" />
-                Copied!
-              </>
-            ) : (
-              <>
-                <Copy className="h-4 w-4 mr-2" />
-                Copy Code
-              </>
-            )}
-          </Button>
-          <Button
-            onClick={handleDownload}
-            variant="outline"
-            size="sm"
-            className={`flex-1 max-w-[200px] ${downloaded ? "border-green-600 text-green-700" : ""}`}
-          >
-            {downloaded ? (
-              <>
-                <Check className="h-4 w-4 mr-2" />
-                Downloaded!
-              </>
-            ) : (
-              <>
-                <Download className="h-4 w-4 mr-2" />
-                Download
-              </>
-            )}
-          </Button>
-        </div>
-
-        {/* Footer — brand line and outbound link, separated by a hairline. */}
-        <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-rule bg-paper px-5 py-3">
-          <a
-            href="https://neura-huskml.maverickspectrum.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex select-none flex-col gap-0.5"
-          >
-            <span className="font-mono text-[10px] uppercase tracking-[0.28em] text-ink-faint">
-              In the neural cloud
-            </span>
-            <span className="font-display text-lg font-semibold tracking-display text-ink group-hover:text-brand">
-              HUSKML
-            </span>
-          </a>
-
-          <Button asChild variant="outline" size="sm">
-            <a
-              href="https://www.linkedin.com/company/huskml"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Follow on LinkedIn
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-          </Button>
-        </footer>
-      </Card>
+      <footer className="flex shrink-0 items-center gap-2 border-t border-rule-soft p-3">
+        <Button variant="outline" size="sm" disabled={!code} onClick={handleCopy}>
+          <Icon name={done === "copy" ? "check" : "copy"} />
+          {done === "copy" ? "Copied" : done === "copy-failed" ? "Copy failed" : "Copy code"}
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          disabled={!code}
+          onClick={handleDownload}
+          aria-label="Download Python file"
+          title="Download Python file"
+        >
+          <Icon name={done === "download" ? "check" : "file-down"} />
+        </Button>
+        <span className="ml-auto" />
+        <FooterLink href="https://neura-huskml.maverickspectrum.com/">Neura online</FooterLink>
+        <FooterLink href="https://www.linkedin.com/company/huskml">LinkedIn</FooterLink>
+      </footer>
     </div>
+  );
+}
+
+function FooterLink({ href, children }: { href: string; children: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="whitespace-nowrap rounded-sm px-1.5 text-[13px] text-ink-muted transition-colors duration-150 hover:text-ink"
+    >
+      {children}
+    </a>
   );
 }
