@@ -1,245 +1,112 @@
-/**
- * Layer Parameter Display Utilities
- *
- * Functions for formatting and displaying layer parameters in the UI.
- */
-
-import type { LayerParamValue } from "./layers/parameters";
+/** How layers, settings and shapes read on screen. */
 import { getLayerDefinition } from "./layer-definitions";
-import { getLayerFormSpec } from "./layers/parameters";
+import { getDefaultParams, getLayerFormSpec, type LayerParamValue } from "./layers/parameters";
 
-// ============================================================================
-// PARAMETER DISPLAY UTILITIES
-// ============================================================================
-
-/**
- * Generate visible parameter display strings for layer visualization
- */
-export function getParameterDisplayValues(
-  layerType: string,
-  params: Record<string, LayerParamValue>
-): string[] {
-  const layerDef = getLayerDefinition(layerType);
-  if (!layerDef) return [];
-
-  // Special handling for Input layers
-  if (layerType === "Input") {
-    const inputType = String(params.inputType || "image_grayscale");
-    return [
-      `shape: ${computeInputShapeDisplay(params)}`,
-      getInputTypeLabel(inputType),
-    ];
-  }
-
-  // Special handling for Output layers
-  if (layerType === "Output") {
-    return computeOutputDisplay(params);
-  }
-
-  // Generic parameter formatting for all other layers
-  return formatCommonParams(layerType, params);
+export interface CardSetting {
+  label: string;
+  value: string;
 }
 
-/**
- * Get the total number of configurable parameters for a layer
- */
-export function getTotalParameterCount(layerType: string): number {
-  const formSpec = getLayerFormSpec(layerType);
-  return formSpec.length || 0;
+/** The settings worth a place on a card, most telling first. */
+const ON_CARD: [key: string, label: string][] = [
+  ["inputType", "data"],
+  ["outputType", "predicts"],
+  ["layer_type", "wraps"],
+  ["filters", "filters"],
+  ["units", "units"],
+  ["mode", "by"],
+  ["activation_function", "curve"],
+  ["kernel_size", "kernel"],
+  ["pool_size", "window"],
+  ["strides", "stride"],
+  ["activation", "then"],
+  ["rate", "drops"],
+  ["stddev", "spread"],
+  ["input_dim", "words"],
+  ["output_dim", "size"],
+  ["target_shape", "to"],
+  ["dims", "order"],
+  ["cropping", "cuts"],
+  ["padding", "padding"],
+  ["momentum", "momentum"],
+  ["epsilon", "epsilon"],
+];
+const MAX_ON_CARD = 4;
+
+const WORDS: Record<string, string> = {
+  image_grayscale: "grayscale image",
+  image_color: "colour image",
+  image_custom: "image",
+  flat_data: "a row of numbers",
+  sequence: "a sequence",
+  sequence_indices: "word numbers",
+  multiclass: "one class of many",
+  binary: "yes or no",
+  regression: "a number",
+  multilabel: "several labels",
+};
+
+/** "(3,3)" reads as 3 × 3. */
+export function readable(key: string, value: LayerParamValue): string {
+  const text = String(value);
+  if (key === "rate") return `${Math.round(Number(value) * 100)}%`;
+  const pair = text.match(/^\(\s*(\d+)\s*,\s*(\d+)\s*\)$/);
+  if (pair && key !== "dims") return `${pair[1]} × ${pair[2]}`;
+  return WORDS[text] ?? text;
 }
 
-// ============================================================================
-// SHAPE DISPLAY UTILITIES
-// ============================================================================
-
-/**
- * Shape display utilities for Input layers
- */
-const computeInputShapeDisplay = (
-  params: Record<string, LayerParamValue>
-): string => {
-  const inputType = String(params.inputType || "image_grayscale");
-
-  switch (inputType) {
-    case "image_grayscale": {
-      const h = Number(params.height) || 28;
-      const w = Number(params.width) || 28;
-      return `${h}×${w}×1`;
-    }
-    case "image_color": {
-      const h = Number(params.height) || 28;
-      const w = Number(params.width) || 28;
-      return `${h}×${w}×3`;
-    }
-    case "image_custom": {
-      const h = Number(params.height) || 28;
-      const w = Number(params.width) || 28;
-      const c = Number(params.channels) || 1;
-      return `${h}×${w}×${c}`;
-    }
-    case "flat_data": {
-      const size = Number(params.flatSize) || 784;
-      return `${size}`;
-    }
-    case "sequence": {
-      const seqLen = Number(params.seqLength) || 100;
-      const features = Number(params.features) || 128;
-      return `${seqLen}×${features}`;
-    }
-    case "sequence_indices": {
-      const seqLen = Number(params.seqIndicesLength) || 784;
-      return `${seqLen}`;
-    }
-    default: {
-      return "28×28×1";
-    }
-  }
-};
-
-const getInputTypeLabel = (inputType: string): string => {
-  const labels: Record<string, string> = {
-    image_grayscale: "Grayscale",
-    image_color: "Color",
-    image_custom: "Custom Image",
-    flat_data: "Flattened",
-    sequence: "Sequence",
-    sequence_indices: "Token Indices",
-  };
-  return labels[inputType] || inputType;
-};
-
-// ============================================================================
-// OUTPUT LAYER UTILITIES
-// ============================================================================
-
-/**
- * Output layer configuration utilities
- */
-const computeOutputDisplay = (
-  params: Record<string, LayerParamValue>
-): string[] => {
-  const outputType = String(params.outputType || "multiclass");
-  const visibleParams: string[] = [];
-
-  switch (outputType) {
-    case "multiclass": {
-      const numClasses = Number(params.numClasses) || 10;
-      visibleParams.push(`${numClasses} classes`, "softmax");
-      break;
-    }
-    case "binary": {
-      visibleParams.push("1 unit", "sigmoid");
-      break;
-    }
-    case "regression": {
-      visibleParams.push("1 unit", "linear");
-      break;
-    }
-    case "multilabel": {
-      const mlUnits = Number(params.units) || 10;
-      visibleParams.push(`${mlUnits} labels`, "sigmoid");
-      break;
-    }
-    default: {
-      const labels: Record<string, string> = {
-        multiclass: "Multi-class",
-        binary: "Binary",
-        regression: "Regression",
-        multilabel: "Multi-label",
-      };
-      visibleParams.push(labels[outputType] || outputType);
-    }
-  }
-
-  return visibleParams;
-};
-
-// ============================================================================
-// GENERIC PARAMETER FORMATTERS
-// ============================================================================
-
-const formatCommonParams = (
-  layerType: string,
-  params: Record<string, LayerParamValue>
-): string[] => {
-  const visibleParams: string[] = [];
-
-  // Layer-specific parameters first
-  if (layerType === "Activation" && params.activation_function) {
-    visibleParams.push(String(params.activation_function));
-  }
-
-  if (layerType === "Merge" && params.mode) {
-    const modeLabels: Record<string, string> = {
-      concatenate: "Concatenate",
-      add: "Add",
-      multiply: "Multiply",
-      average: "Average",
-      maximum: "Maximum",
-    };
-    visibleParams.push(modeLabels[String(params.mode)] || String(params.mode));
-  }
-
-  // Common parameters in priority order
-  if (params.filters) visibleParams.push(`${params.filters} filters`);
-  if (params.units && layerType !== "Output")
-    visibleParams.push(`${params.units} units`);
-  if (params.pool_size) visibleParams.push(`pool: ${params.pool_size}`);
-  if (params.kernel_size) visibleParams.push(`kernel: ${params.kernel_size}`);
-
-  // Show activation for non-Activation/Output layers if not default
-  if (
-    layerType !== "Activation" &&
-    layerType !== "Output" &&
-    params.activation &&
-    params.activation !== "linear" &&
-    params.activation !== "none"
-  ) {
-    visibleParams.push(String(params.activation));
-  }
-
-  if (params.rate) visibleParams.push(`rate: ${params.rate}`);
-  if (params.size) visibleParams.push(`size: ${params.size}`);
-
-  // Legacy shape parameter support
-  if (params.shape && layerType !== "Input")
-    visibleParams.push(`shape: ${params.shape}`);
-
-  return visibleParams;
-};
-
-// ============================================================================
-// LEGACY COMPATIBILITY
-// ============================================================================
-
-/**
- * Computes shape string from input layer parameters using unified layer definitions
- * Used by code generation and shape computation systems.
- */
-export async function computeInputShape(
-  params: Record<string, unknown>
-): Promise<string> {
-  try {
-    // Use new layer definitions system for Input layer
-    const inputLayerDef = getLayerDefinition("Input");
-    if (inputLayerDef) {
-      const shape = inputLayerDef.computeShape([], params);
-      if (shape) {
-        // Convert shape array to string format
-        return `(${shape.join(", ")})`;
-      }
-    }
-  } catch (error) {
-    console.warn(
-      "Layer definition shape computation failed, using fallback:",
-      error
-    );
-  }
-
-  // Fallback to legacy behavior if computation fails
-  if (params.shape && typeof params.shape === "string") {
-    return params.shape;
-  }
-
-  return "(784,)"; // Default fallback
+export function cardSettings(type: string, given?: Record<string, unknown>): CardSetting[] {
+  const params = { ...getDefaultParams(type), ...given } as Record<string, LayerParamValue>;
+  const visible = new Set(
+    getLayerFormSpec(type)
+      .filter(({ show }) => !show || show(params))
+      .map(({ key }) => key)
+  );
+  return ON_CARD.flatMap(([key, label]) => {
+    const value = params[key];
+    if (!visible.has(key) || value === undefined || value === "") return [];
+    // What a layer does when it is left alone is not news.
+    if (key === "activation" && value === "linear") return [];
+    if (key === "strides" && /^\(?1(,\s*1\))?$/.test(String(value))) return [];
+    return [{ label, value: readable(key, value) }];
+  }).slice(0, MAX_ON_CARD);
 }
+
+export const shapeText = (shape?: number[] | null) => shape?.join(" × ") ?? "";
+
+/** "GlobalAveragePooling2D" is one word to Keras and three to everyone else. */
+export const describeLayer = (type: string) => getLayerDefinition(type)?.metadata.description ?? "";
+
+/** What a layer does in a few words, short enough for the palette. */
+const BLURBS: Record<string, string> = {
+  Input: "Where your data comes in",
+  Output: "The answer it gives",
+  Dense: "Connects every value",
+  Activation: "Bends the signal",
+  Conv2D: "Finds patterns in images",
+  Conv1D: "Finds patterns over time",
+  Conv2DTranspose: "Learns to enlarge images",
+  SeparableConv2D: "A lighter Conv2D",
+  ZeroPadding2D: "Adds an empty border",
+  Cropping2D: "Cuts off the border",
+  MaxPool2D: "Keeps the strongest",
+  AveragePooling2D: "Averages each block",
+  GlobalAveragePooling2D: "One average per channel",
+  ReshapeFlat: "Reorders a flat row",
+  Flatten: "Lays values in one row",
+  Reshape: "Changes the shape",
+  Permute: "Swaps dimensions",
+  Merge: "Joins two branches",
+  Dropout: "Drops values at random",
+  BatchNormalization: "Evens out each batch",
+  LayerNormalization: "Evens out each example",
+  GaussianNoise: "Adds random noise",
+  SpatialDropout2D: "Drops whole channels",
+  Embedding: "Turns words into numbers",
+  LSTM: "Remembers a sequence",
+  GRU: "A lighter LSTM",
+  Bidirectional: "Reads both directions",
+  TimeDistributed: "Same layer, every step",
+};
+
+export const blurbOf = (type: string) => BLURBS[type] ?? describeLayer(type);
