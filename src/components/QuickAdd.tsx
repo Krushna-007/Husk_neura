@@ -8,7 +8,7 @@ import { getLayerDefinition } from "../lib/layer-definitions";
 import { getAllTemplates, type NetworkTemplate } from "../lib/templates";
 import { useGraphActions } from "../lib/use-graph-actions";
 import { useUiStore } from "../lib/ui-store";
-import { LayerThumbnail } from "./LayerThumbnail";
+import { LayerGlyph } from "./LayerGlyph";
 import { NetworkPreview } from "./NetworkPreview";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import { Icon } from "./ui/icon";
@@ -46,16 +46,15 @@ export function QuickAdd() {
 
 function QuickAddList({ edgeId, onDone }: { edgeId?: string; onDone: () => void }) {
   const actions = useGraphActions();
-  const { isCourseMode, getCurrentAllowedLayers } = useCourseStore();
+  const allowed = useCourseStore((state) => state.allowedLayers());
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
 
   const all = useMemo<Item[]>(() => {
-    const allowed = isCourseMode ? getCurrentAllowedLayers() : [];
     const layers = getLayerCategories().flatMap(({ name, layerTypes }) =>
       layerTypes
-        .filter((type) => allowed.length === 0 || allowed.includes(type))
+        .filter((type) => !allowed || allowed.includes(type))
         // Nothing can come before an Input or after an Output.
         .filter((type) => !edgeId || (type !== "Input" && type !== "Output"))
         .map((type) => ({
@@ -66,7 +65,7 @@ function QuickAddList({ edgeId, onDone }: { edgeId?: string; onDone: () => void 
           run: () => actions.addLayer(type, edgeId),
         }))
     );
-    if (edgeId || isCourseMode) return layers;
+    if (edgeId || allowed) return layers;
     const templates = getAllTemplates().map((template) => ({
       id: template.id,
       group: "Templates",
@@ -76,7 +75,7 @@ function QuickAddList({ edgeId, onDone }: { edgeId?: string; onDone: () => void 
       run: () => actions.addTemplate(template.id),
     }));
     return [...layers, ...templates];
-  }, [actions, edgeId, isCourseMode, getCurrentAllowedLayers]);
+  }, [actions, edgeId, allowed]);
 
   const items = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -148,12 +147,12 @@ function QuickAddList({ edgeId, onDone }: { edgeId?: string; onDone: () => void 
                 index === active && "bg-raised"
               )}
             >
-              {!item.template && <LayerThumbnail type={item.name} size={36} />}
+              {!item.template && <LayerGlyph type={item.name} />}
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-medium leading-tight text-ink">{item.name}</span>
                 <span className="block truncate text-[13px] text-ink-muted">{item.description}</span>
               </span>
-              {item.template && <NetworkPreview template={item.template} width={150} height={36} />}
+              {item.template && <NetworkPreview network={item.template.network} width={170} height={36} />}
               {index === active && !item.template && <kbd className="text-xs text-ink-muted">Enter</kbd>}
             </div>
           </li>
