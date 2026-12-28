@@ -15,21 +15,60 @@ import {
   type PyTorchCodeOptions,
 } from "./code-generation-pytorch";
 
+interface Objective {
+  loss: string;
+  metric: string;
+}
+
+const OBJECTIVES = {
+  multiclass: { loss: "categorical_crossentropy", metric: "accuracy" },
+  binary: { loss: "binary_crossentropy", metric: "accuracy" },
+  multilabel: { loss: "binary_crossentropy", metric: "binary_accuracy" },
+  regression: { loss: "mse", metric: "mae" },
+} satisfies Record<string, Objective>;
+
 /**
- * Common compilation and summary code for both Sequential and Functional API
+ * Picks the loss and metric that fit what the model's last layer produces.
  */
-const COMPILATION_TEMPLATE = [
-  "",
-  "# Compile the model",
-  "model.compile(",
-  "    optimizer='adam',",
-  "    loss='categorical_crossentropy',",
-  "    metrics=['accuracy']",
-  ")",
-  "",
-  "# Display model summary",
-  "model.summary()",
-] as const;
+function getObjective({ type, params }: LayerObject): Objective {
+  if (type === "Output") {
+    const outputType = String(params.outputType || "multiclass");
+    return OBJECTIVES[outputType as keyof typeof OBJECTIVES] ?? OBJECTIVES.multiclass;
+  }
+
+  // No Output layer: go by the activation the network ends with.
+  switch (String(params.activation_function ?? params.activation ?? "linear")) {
+    case "softmax":
+      return OBJECTIVES.multiclass;
+    case "sigmoid":
+      return Number(params.units) === 1 ? OBJECTIVES.binary : OBJECTIVES.multilabel;
+    default:
+      return OBJECTIVES.regression;
+  }
+}
+
+/**
+ * Compilation and summary code for both Sequential and Functional API.
+ * Models with several outputs get one loss and metric per output.
+ */
+function getCompilationCode(outputLayers: LayerObject[]): string[] {
+  const objectives = outputLayers.map(getObjective);
+  const losses = objectives.map(({ loss }) => `'${loss}'`);
+  const metrics = objectives.map(({ metric }) => `['${metric}']`);
+
+  return [
+    "",
+    "# Compile the model",
+    "model.compile(",
+    "    optimizer='adam',",
+    `    loss=${losses.length === 1 ? losses[0] : `[${losses.join(", ")}]`},`,
+    `    metrics=${metrics.length === 1 ? metrics[0] : `[${metrics.join(", ")}]`}`,
+    ")",
+    "",
+    "# Display model summary",
+    "model.summary()",
+  ];
+}
 
 /**
  * Helper function to format layer code for Sequential API
@@ -101,7 +140,7 @@ export function generateKerasCode(layers: LayerObject[]): string {
 
   modelLines.push("])");
 
-  return [...imports, ...modelLines, ...COMPILATION_TEMPLATE].join("\n");
+  return [...imports, ...modelLines, ...getCompilationCode(layers.slice(-1))].join("\n");
 }
 
 /**
@@ -277,7 +316,8 @@ async function computeInputShape(
     return "(784,)";
   }
 
-  return `(${shape.join(", ")})`;
+  // A one-element Python tuple needs its trailing comma.
+  return shape.length === 1 ? `(${shape[0]},)` : `(${shape.join(", ")})`;
 }
 
 /**
@@ -343,7 +383,10 @@ export async function generateFunctionalKerasCode(
 
   codeLines.push(`model = Model(inputs=${inputs}, outputs=${outputs})`);
 
-  return [...codeLines, ...COMPILATION_TEMPLATE].join("\n");
+  const outputLayers = orderedNodes.filter(
+    ({ id }) => (edgeMap.get(id) ?? []).length === 0
+  );
+  return [...codeLines, ...getCompilationCode(outputLayers)].join("\n");
 }
 
 // ============================================================================
