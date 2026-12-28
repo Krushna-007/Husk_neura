@@ -1,0 +1,62 @@
+import torch
+import torch.nn as nn
+
+# Create the model using nn.Sequential
+model = nn.Sequential(
+    # Input shape: (batch_size, 1, 28, 28) - Grayscale images
+    nn.Conv2d(1, 32, kernel_size=5, stride=1, padding=2, bias=True),
+    nn.ReLU(),
+    nn.MaxPool2d(kernel_size=2, stride=2),
+    nn.Conv2d(32, 64, kernel_size=5, stride=1, padding=2, bias=True),
+    nn.ReLU(),
+    nn.MaxPool2d(kernel_size=2, stride=2),
+    nn.Flatten(),
+    nn.Linear(3136, 120, bias=True),
+    nn.ReLU(),
+    nn.Linear(120, 84, bias=True),
+    nn.ReLU(),
+    # Returns raw logits: train with nn.CrossEntropyLoss
+    nn.Linear(84, 10),
+)
+
+# Print model architecture
+print(model)
+
+# Model summary
+total_params = sum(p.numel() for p in model.parameters())
+trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+print(f'Total parameters: {total_params:,}')
+print(f'Trainable parameters: {trainable_params:,}')
+
+
+from torch.utils.data import DataLoader, TensorDataset, random_split
+
+optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
+loss_fn = nn.CrossEntropyLoss()
+
+
+def batch_loss(batch):
+    x, y = batch
+    return loss_fn(model(x), y)
+
+
+def train(x, y):
+    """Labels: one-hot rows."""
+    data = TensorDataset(x, y)
+    held = max(1, int(len(data) * 0.1))
+    data, check = random_split(data, [len(data) - held, held])
+    checks = DataLoader(check, batch_size=32)
+    batches = DataLoader(data, batch_size=32, shuffle=True)
+
+    for epoch in range(10):
+        model.train()
+        for batch in batches:
+            optimizer.zero_grad()
+            loss = batch_loss(batch)
+            loss.backward()
+            optimizer.step()
+
+        model.eval()
+        with torch.no_grad():
+            score = sum(batch_loss(b).item() for b in checks) / len(checks)
+        print(f'Epoch {epoch + 1}: loss {loss.item():.4f}, check {score:.4f}')
