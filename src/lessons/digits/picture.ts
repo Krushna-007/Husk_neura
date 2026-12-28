@@ -16,7 +16,7 @@ function mix(stops: Colour[], at: number): Colour {
 }
 
 /** From -1 to 1. */
-const colourOf = (value: number) => mix(value < 0 ? COLD : WARM, Math.abs(value));
+export const colourOf = (value: number) => mix(value < 0 ? COLD : WARM, Math.abs(value));
 export const cssColour = (value: number) => `rgb(${colourOf(value).join(" ")})`;
 /** Text that can be read on that colour. */
 export const inkOn = (value: number) => (Math.abs(value) > 0.55 ? "#14151a" : "#eceae4");
