@@ -56,3 +56,6 @@ coverage
 dist.zip
 sample.txt
 .hallmark/
+
+# The launch film: made by video/tools, the song is not kept here
+video/out
