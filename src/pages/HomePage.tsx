@@ -2,7 +2,8 @@
 import { useMemo, useState } from "react";
 
 import { cn } from "@/lib/utils";
-import { LayerGlyph } from "../components/LayerGlyph";
+import { Poster } from "../home/Poster";
+import { pictureOf } from "../home/objects";
 import { NetworkPreview } from "../components/NetworkPreview";
 import { TopBar } from "../components/TopBar";
 import { Button } from "../components/ui/button";
@@ -20,28 +21,24 @@ import { hrefOf } from "../lib/router";
 import { getAllTemplates, getTemplateById, type NetworkTemplate } from "../lib/templates";
 import { templateSize } from "../lib/templates/size";
 import { DEFAULT_TRAINING } from "../lib/training";
+import { note } from "../lib/visits";
 
-const PANEL = "overflow-hidden rounded-lg bg-chrome shadow-md";
+const PLACE = "font-poster text-[clamp(36px,4.2vw,60px)] leading-[0.95]";
 
 export default function HomePage() {
   return (
     <div className="flex h-dvh flex-col bg-paper text-ink">
       <TopBar page="home" />
       <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[1200px] px-6 pb-20 pt-14 max-sm:px-4 max-sm:pt-9">
-          <h1 className="max-w-[18ch] text-[52px] leading-[56px] tracking-[-0.035em] max-sm:text-[36px] max-sm:leading-[40px]">
-            Build a neural network and see how it works
-          </h1>
-          <p className="mt-4 max-w-[54ch] text-[17px] leading-7 text-ink-2">
-            Put layers together and take the Keras or PyTorch code with you, or go inside a trained
-            network one step at a time.
-          </p>
-          <div className="mt-10 grid grid-cols-12 gap-4">
+        <Poster />
+        <div className="mx-auto max-w-[1320px] px-6 pb-12 pt-16 max-sm:px-4 max-sm:pt-10">
+          <div className="grid grid-cols-12 gap-4">
             <PlaygroundPanel />
             <DigitsPanel />
             <CoursesPanel />
           </div>
           <Templates />
+          <Colophon />
         </div>
       </main>
     </div>
@@ -54,19 +51,21 @@ function PlaygroundPanel() {
   const shown = count > 0 && project ? project : getTemplateById("image-classifier-lenet")!.network;
 
   return (
-    <section className={cn(PANEL, "col-span-7 flex flex-col max-lg:col-span-12")}>
-      <div className="grid h-[248px] place-items-center overflow-hidden bg-sunken px-6">
-        <NetworkPreview network={shown as NetworkTemplate["network"]} width={Math.min(560, window.innerWidth - 96)} height={170} maxScale={2.2} />
-      </div>
-      <div className="flex flex-1 flex-col items-start p-6">
-        <h2 className="text-[22px] leading-7 tracking-[-0.02em]">Playground</h2>
-        <p className="mb-5 mt-1.5 max-w-[52ch] text-[15px] leading-6 text-ink-2">
+    <section className="relative col-span-12 grid min-h-[440px] overflow-hidden rounded-lg lg:grid-cols-2">
+      <div className="flex flex-col items-start bg-[var(--poster-marigold)] p-8 text-on-poster max-sm:p-5 max-lg:pb-36">
+        <h2 className={PLACE}>Playground</h2>
+        <p className="mt-4 max-w-[38ch] text-[17px] leading-[26px]">
           Every layer and every setting is yours to change. Shapes are checked as you build, and the
           training code follows along.
         </p>
-        <Button asChild className="mt-auto">
+        <Button asChild variant="poster" size="lg" className="mt-7">
           <a href={hrefOf("playground")}>{count > 0 ? `Continue your ${count} layers` : "Open the playground"}</a>
         </Button>
+      </div>
+      <div className="relative grid place-items-center bg-chrome px-6 pb-10 pt-36 lg:pb-16 lg:pt-6">
+        {/* Built from parts, like the network next to it. */}
+        <img src={pictureOf("automaton")} alt="" loading="lazy" className="pointer-events-none absolute w-[280px] max-w-none max-lg:-top-[96px] max-lg:right-4 lg:-bottom-14 lg:-left-[300px] lg:w-[430px]" />
+        <NetworkPreview network={shown as NetworkTemplate["network"]} width={Math.min(480, window.innerWidth - 80)} height={190} maxScale={2.2} />
       </div>
     </section>
   );
@@ -79,8 +78,8 @@ function DigitsPanel() {
   const hasStarted = Object.keys(answers).length > 0;
 
   return (
-    <section className={cn(PANEL, "col-span-5 flex flex-col max-lg:col-span-12")}>
-      <div className="flex h-[248px] flex-col items-center justify-center gap-5 overflow-hidden bg-sunken px-4">
+    <section className={"col-span-7 flex flex-col overflow-hidden rounded-lg bg-chrome max-lg:col-span-12"}>
+      <div className="flex h-[300px] flex-col items-center justify-center gap-6 overflow-hidden bg-sunken px-4">
         <div className="flex items-center gap-5 max-sm:gap-3">
           <PixelSheet tensor={reading.input} scale={4.5} />
           <PixelSheet tensor={reading.conv1} columns={2} scale={1.1} />
@@ -106,13 +105,13 @@ function DigitsPanel() {
           ))}
         </div>
       </div>
-      <div className="flex flex-1 flex-col items-start p-6">
-        <h2 className="text-[22px] leading-7 tracking-[-0.02em]">Handwritten digits</h2>
-        <p className="mb-5 mt-1.5 text-[15px] leading-6 text-ink-2">
+      <div className="flex flex-1 flex-col items-start p-8 max-sm:p-5">
+        <h2 className={PLACE}>Handwritten digits</h2>
+        <p className="mb-7 mt-4 max-w-[46ch] text-[17px] leading-[26px] text-ink-2">
           Draw a digit and follow it through a network that reads {(TEST_ACCURACY * 100).toFixed(1)}% of
           test digits correctly. {STEPS.length} guided steps.
         </p>
-        <Button asChild variant="secondary" className="mt-auto">
+        <Button asChild size="lg" className="mt-auto">
           <a href={hrefOf("digits", hasStarted ? lastStep : 1)}>{hasStarted ? `Continue at step ${lastStep}` : "Start the walkthrough"}</a>
         </Button>
       </div>
@@ -126,26 +125,15 @@ function CoursesPanel() {
   const finished = lessonsDone(course, done);
 
   return (
-    <section className={cn(PANEL, "col-span-12 flex items-center justify-between gap-8 p-6 max-lg:flex-col max-lg:items-start")}>
-      <div>
-        <h2 className="text-[22px] leading-7 tracking-[-0.02em]">{course.title}</h2>
-        <p className="mt-1.5 text-[15px] leading-6 text-ink-2">
-          {course.lessons.length} lessons, about {minutesOf(course)} minutes. You end with a digit classifier you built yourself.
-        </p>
-      </div>
-      <div className="flex shrink-0 items-center gap-6 max-sm:flex-col max-sm:items-start">
-        <ol aria-label="Lessons" className="flex items-center">
-          {["Input", "Dense", "Activation", "Output"].map((type, i) => (
-            <li key={type} title={course.lessons[i]?.title} className="flex items-center">
-              {i > 0 && <span aria-hidden className={cn("h-px w-5", i <= finished ? "bg-brand" : "bg-rule")} />}
-              <LayerGlyph type={type} className="size-11 rounded-lg" />
-            </li>
-          ))}
-        </ol>
-        <Button asChild variant="secondary">
-          <a href={hrefOf("courses")}>{done ? "Continue course" : "See the course"}</a>
-        </Button>
-      </div>
+    <section className="relative col-span-5 flex min-h-[540px] flex-col items-start overflow-hidden rounded-lg bg-[var(--poster-pink)] p-8 text-on-poster max-lg:col-span-12 max-sm:p-5">
+      <h2 className={PLACE}>{course.title}</h2>
+      <p className="mt-4 max-w-[34ch] text-[17px] leading-[26px]">
+        {course.lessons.length} lessons, about {minutesOf(course)} minutes. You end with a digit classifier you built yourself.
+      </p>
+      <Button asChild variant="poster" size="lg" className="mt-7">
+        <a href={hrefOf("courses")}>{finished > 0 ? "Continue course" : "See the course"}</a>
+      </Button>
+      <img src={pictureOf("monkey")} alt="" loading="lazy" className="pointer-events-none absolute -bottom-[150px] right-2 h-[430px] max-w-none" />
     </section>
   );
 }
@@ -155,18 +143,19 @@ function Templates() {
   const open = async ({ id }: NetworkTemplate) => {
     const graph = createTemplate(id, { x: 0, y: 0 });
     if (!graph) return;
+    note("opened template", id);
     const packed = await packProject({ ...graph, training: DEFAULT_TRAINING });
     window.location.hash = `${hrefOf("playground")}?n=${packed}`;
   };
   return (
-    <section className="mt-14">
-      <h2 className="text-[22px] leading-7 tracking-[-0.02em]">Start from a finished network</h2>
-      <ul className="mt-4">
+    <section className="mt-20 max-sm:mt-14">
+      <h2 className="font-poster text-[34px] leading-10">Start from a finished network</h2>
+      <ul className="mt-5">
         {getAllTemplates().map((template) => (
           <li key={template.id} className="border-t border-rule-soft">
             <button type="button" onClick={() => void open(template)} className="group/item flex w-full items-center gap-6 rounded-sm px-2 py-4 text-left hover:bg-chrome">
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] leading-5">{template.name}</span>
+                <span className="block text-[17px] leading-6">{template.name}</span>
                 <span className="mt-0.5 block text-[13px] leading-[18px] text-ink-muted">{templateSize(template)}</span>
               </span>
               <span className="max-md:hidden">
@@ -178,5 +167,14 @@ function Templates() {
         ))}
       </ul>
     </section>
+  );
+}
+
+function Colophon() {
+  return (
+    <footer className="mt-16 flex flex-wrap justify-between gap-x-10 gap-y-2 border-t border-rule-soft pt-5 text-[13px] leading-5 text-ink-muted">
+      <p>Objects from The Cleveland Museum of Art and The Metropolitan Museum of Art.</p>
+      <p>Your networks stay in this browser. Visits are counted without cookies.</p>
+    </footer>
   );
 }
