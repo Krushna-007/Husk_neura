@@ -152,7 +152,9 @@ function NameField({ node }: { node: Node }) {
   const actions = useGraphActions();
   const { type, name = "" } = node.data as LayerData;
   const [draft, setDraft] = useState(name);
-  useEffect(() => setDraft(name), [name]);
+  useEffect(() => {
+    setDraft(name);
+  }, [name]);
 
   const save = () => {
     if (draft.trim() !== name) actions.patch(node.id, { name: draft.trim() || undefined });
