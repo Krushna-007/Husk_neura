@@ -138,8 +138,29 @@
 .lesson strong { font-weight: 500; color: var(--color-ink); }
 
 /* The lens on the home page. Its place is --x and --y, set while it moves. Out of sight until then. */
-.lens-stage { --lens: clamp(88px, 10vw, 156px); --x: -9999px; --y: -9999px; }
-.lens-inside { clip-path: circle(calc(var(--lens) - 3px) at var(--x) var(--y)); }
+.lens-stage { --lens: clamp(88px, 10vw, 156px); --x: -9999px; --y: -9999px; container-type: size; }
+/* The object is as tall as the poster asks, as long as it fits the width. */
+.lens-object {
+  --high: min(var(--tall) * 100cqh, 108cqw / var(--shape));
+  position: absolute;
+  left: 50%;
+  top: max(6cqh, (100cqh - var(--high)) / 2);
+  height: var(--high);
+  aspect-ratio: var(--shape);
+  transform: translateX(-50%);
+}
+@media (max-width: 1279px) {
+  .lens-object { --high: min(var(--tall) * 100cqh, 94cqw / var(--shape)); }
+}
+@media (max-width: 1023px) {
+  .lens-object { --high: min(var(--tall) * 100cqh, 94cqh, 88cqw / var(--shape)); top: calc((100cqh - var(--high)) / 2); }
+}
+/* One lens larger than the stage on every side, so that it is whole at the edges too. */
+.lens-inside {
+  inset: calc(var(--lens) * -1);
+  clip-path: circle(calc(var(--lens) - 3px) at calc(var(--x) + var(--lens)) calc(var(--y) + var(--lens)));
+}
+.lens-inside > div { position: absolute; inset: var(--lens); }
 .lens-rim {
   width: calc(var(--lens) * 2);
   height: calc(var(--lens) * 2);

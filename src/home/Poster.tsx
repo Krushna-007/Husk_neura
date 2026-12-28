@@ -73,7 +73,7 @@ export function Poster() {
         </a>
       </div>
 
-      <div className="relative z-10 p-10 max-sm:p-5 xl:p-14">
+      <div className="relative z-10 p-10 max-sm:p-5 lg:pr-0 xl:p-14 xl:pr-0">
         <Filter kernel={kernel} onChange={setKernel} finds={preset?.finds} />
       </div>
     </section>
@@ -82,7 +82,7 @@ export function Poster() {
 
 function Filter({ kernel, finds, onChange }: { kernel: Kernel; finds?: string; onChange: (kernel: Kernel) => void }) {
   return (
-    <div className="flex items-end gap-6 max-sm:flex-col max-sm:items-start">
+    <div className="flex items-end gap-6 lg:max-xl:gap-4 max-sm:flex-col max-sm:items-start">
       <fieldset className="grid shrink-0 grid-cols-3 border-2 border-on-poster">
         <legend className="sr-only">The nine numbers of the filter</legend>
         {kernel.map((weight, i) => (
@@ -99,14 +99,14 @@ function Filter({ kernel, finds, onChange }: { kernel: Kernel; finds?: string; o
               onChange(kernel.map((old, at) => (at === i ? Math.max(-LARGEST, Math.min(LARGEST, typed)) : old)));
             }}
             className={cn(
-              "bare-number size-[52px] rounded-none border border-on-poster text-center font-mono text-[17px] tabular-nums outline-offset-[-4px] focus-visible:outline-on-poster",
+              "bare-number size-[52px] lg:max-xl:size-11 rounded-none border border-on-poster text-center font-mono text-[17px] tabular-nums outline-offset-[-4px] focus-visible:outline-on-poster",
               weight > 0 ? "bg-on-poster text-ink focus-visible:outline-ink" : "bg-transparent text-on-poster"
             )}
           />
         ))}
       </fieldset>
       <div className="min-w-0">
-        <div role="group" aria-label="Filters" className="flex flex-wrap gap-x-4 gap-y-1">
+        <div role="group" aria-label="Filters" className="flex flex-wrap gap-x-3 gap-y-1 xl:gap-x-4">
           {KERNELS.map((one) => {
             const isOn = one.finds === finds;
             return (
@@ -115,7 +115,7 @@ function Filter({ kernel, finds, onChange }: { kernel: Kernel; finds?: string; o
                 type="button"
                 aria-pressed={isOn}
                 onClick={() => onChange(one.kernel)}
-                className={cn("py-1 text-[15px] leading-5 underline-offset-[5px]", isOn ? "font-medium underline decoration-2" : "hover:underline")}
+                className={cn("py-1 text-[15px] leading-5 underline-offset-[5px] lg:max-xl:text-[14px]", isOn ? "font-medium underline decoration-2" : "hover:underline")}
               >
                 {one.name}
               </button>

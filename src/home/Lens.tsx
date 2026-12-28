@@ -3,7 +3,7 @@
  * filter, value by value. Movement follows 21st "Lens reveal": pointer, finger
  * or arrow keys.
  */
-import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 
 import { applyKernel, loudness, toGrey, type Grey, type Kernel } from "../lib/kernel";
 import { colourOf } from "../lessons/digits/picture";
@@ -90,10 +90,12 @@ export function Lens({ object, kernel }: { object: PosterObject; kernel: Kernel 
     const stage = stageRef.current;
     if (!stage) return;
     const at = place.current;
-    // Most of the lens stays on the stage.
-    const inside = (stage.querySelector<HTMLElement>(".lens-rim")?.offsetWidth ?? 0) * 0.3;
-    at.aimX = Math.min(stage.clientWidth - inside, Math.max(inside, x));
-    at.aimY = Math.min(stage.clientHeight - inside, Math.max(inside, y));
+    // The lens keeps clear of the text: beside it on a wide page, above and below it on a narrow one.
+    const radius = (stage.querySelector<HTMLElement>(".lens-rim")?.offsetWidth ?? 0) / 2;
+    const isWide = window.matchMedia("(min-width: 1024px)").matches;
+    const [left, top] = isWide ? [radius * 0.85, radius * 0.6] : [radius * 0.6, radius];
+    at.aimX = Math.min(stage.clientWidth - radius * 0.6, Math.max(left, x));
+    at.aimY = Math.min(stage.clientHeight - top, Math.max(top, y));
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       at.x = at.aimX;
       at.y = at.aimY;
@@ -145,11 +147,7 @@ export function Lens({ object, kernel }: { object: PosterObject; kernel: Kernel 
     aim(place.current.aimX + move[0] * KEY_STEP, place.current.aimY + move[1] * KEY_STEP);
   };
 
-  const box = {
-    aspectRatio: `${object.width} / ${object.height}`,
-    height: `${object.tall * 100}%`,
-  };
-  const boxClass = "absolute left-1/2 top-[6%] max-w-none -translate-x-1/2";
+  const box = { "--shape": object.width / object.height, "--tall": object.tall } as CSSProperties;
 
   return (
     <div
@@ -162,12 +160,14 @@ export function Lens({ object, kernel }: { object: PosterObject; kernel: Kernel 
       onKeyDown={handleKey}
       className="lens-stage relative size-full touch-pan-y select-none outline-none max-lg:overflow-hidden"
     >
-      <div ref={boxRef} className={boxClass} style={box}>
+      <div ref={boxRef} className="lens-object" style={box}>
         <img key={object.id} src={pictureOf(object.id)} alt="" draggable={false} className="size-full animate-fade-in" />
       </div>
-      <div aria-hidden className="lens-inside absolute inset-0 overflow-hidden" style={{ background: `rgb(${colourOf(0).join(" ")})` }}>
-        <div className={boxClass} style={box}>
-          <canvas ref={canvasRef} className="pixels size-full" />
+      <div aria-hidden className="lens-inside absolute" style={{ background: `rgb(${colourOf(0).join(" ")})` }}>
+        <div>
+          <div className="lens-object" style={box}>
+            <canvas ref={canvasRef} className="pixels size-full" />
+          </div>
         </div>
       </div>
       <div aria-hidden className="lens-rim pointer-events-none absolute left-0 top-0 rounded-full border-[7px] border-on-poster" />
