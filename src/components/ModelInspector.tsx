@@ -1,205 +1,142 @@
 /**
- * Model Inspector — what the architecture on the canvas actually costs.
+ * What the network costs. The total splits into the layers that make it up;
+ * pointing at a part shows that layer instead.
  *
- * Shape inference already ran for validation; this surfaces it, adds weight
- * and activation accounting, and draws each tensor to scale so the shape of
- * the network is legible at a glance.
- *
- * Every figure is labelled with its provenance. A layer whose parameter count
- * is not modelled reports "not modelled" rather than zero, and the total says
- * so, because a total that quietly under-reports is worse than no total.
+ * A layer whose parameter count is not modelled says so instead of showing
+ * zero, and the total says it is incomplete.
  */
-import { useMemo } from "react";
-import type { Node } from "@xyflow/react";
+import { useState } from "react";
 
-import { useFlowStore } from "../lib/flow-store";
-import { parseGraphToDAG } from "../lib/dag-parser";
-import { computeShapes } from "../lib/shape-computation";
-import {
-  computeModelMetrics,
-  formatBytes,
-  formatCount,
-  type LayerMetrics,
-} from "../lib/model-metrics";
-import { LayerIcon } from "../lib/layer-icons";
-import { getLayerCategoryColors } from "../lib/categories";
-import { getLayerDefinition } from "../lib/layer-definitions";
-
-const DEFAULT_INPUT_SHAPE = "28,28,1";
-
-function inputShapeOf(nodes: Node[]): string {
-  const input = nodes.find((n) => (n.data as { type?: string }).type === "Input");
-  const params = (input?.data as { params?: Record<string, unknown> })?.params;
-  if (!params) return DEFAULT_INPUT_SHAPE;
-  const def = getLayerDefinition("Input");
-  const computed = def?.computeShape([], params);
-  return computed ? computed.join(",") : DEFAULT_INPUT_SHAPE;
-}
-
-/** Tensor drawn as a face whose area tracks the spatial dims, with depth
- *  bars standing in for channels. Scaled against the largest in the model. */
-function TensorGlyph({
-  shape,
-  max,
-  tint,
-}: {
-  shape: number[] | null;
-  max: number;
-  tint: string;
-}) {
-  if (!shape || shape.length === 0) {
-    return <div className="h-10 w-10 rounded-sm border border-dashed border-rule" />;
-  }
-  const spatial = shape.length >= 3 ? shape.slice(0, 2) : [shape[0], 1];
-  const channels = shape[shape.length - 1] ?? 1;
-  const side = Math.max(6, Math.min(40, (Math.sqrt(spatial[0] * spatial[1]) / max) * 40));
-  const bars = Math.max(1, Math.min(6, Math.round(Math.log2(channels + 1))));
-
-  return (
-    <div className="flex h-10 w-10 items-end justify-center gap-[1px]" title={shape.join(" x ")}>
-      {Array.from({ length: bars }).map((_, i) => (
-        <div
-          key={i}
-          className={`${tint} rounded-[1px]`}
-          style={{ width: 3, height: Math.max(3, side * (1 - i * 0.08)) }}
-        />
-      ))}
-    </div>
-  );
-}
-
-function Row({ layer, maxSide, maxParams }: { layer: LayerMetrics; maxSide: number; maxParams: number }) {
-  const colors = getLayerCategoryColors(layer.type);
-  const share = layer.params && maxParams > 0 ? layer.params / maxParams : 0;
-
-  return (
-    <div className="grid grid-cols-[40px_1fr_auto] items-center gap-3 border-b border-rule-soft px-4 py-2.5 last:border-b-0">
-      <TensorGlyph shape={layer.shape} max={maxSide} tint={`${colors.text} bg-current`} />
-
-      <div className="min-w-0">
-        <div className="flex items-center gap-1.5">
-          <LayerIcon type={layer.type} className={`h-3.5 w-3.5 flex-shrink-0 ${colors.text}`} />
-          <span className="truncate text-[13px] font-medium text-ink">{layer.type}</span>
-        </div>
-        <div className="mt-0.5 font-mono text-[11px] text-ink-muted">
-          {layer.shape ? layer.shape.join(" x ") : "shape unresolved"}
-          {layer.activationBytes !== null && (
-            <span className="text-ink-faint"> · {formatBytes(layer.activationBytes)}</span>
-          )}
-        </div>
-      </div>
-
-      <div className="text-right">
-        {layer.params === null ? (
-          <span className="font-mono text-[11px] text-amber-700">
-            {layer.paramProvenance === "unresolved" ? "not connected" : "not modelled"}
-          </span>
-        ) : (
-          <>
-            <div className="font-mono text-[13px] tabular-nums text-ink">
-              {formatCount(layer.params)}
-            </div>
-            {layer.formula && (
-              <div className="font-mono text-[10px] text-ink-faint" title={layer.formula}>
-                {layer.formula.length > 22 ? `${layer.formula.slice(0, 22)}…` : layer.formula}
-              </div>
-            )}
-          </>
-        )}
-        {share > 0.02 && (
-          <div className="mt-1 h-[3px] w-16 overflow-hidden rounded-pill bg-rule-soft">
-            <div className="h-full rounded-pill bg-brand" style={{ width: `${share * 100}%` }} />
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+import { cn } from "@/lib/utils";
+import { heatColor } from "../lib/activations/visual";
+import { formatBytes, formatCount, type LayerMetrics } from "../lib/model-metrics";
+import { useGraphActions } from "../lib/use-graph-actions";
+import { Thumbnail } from "./LayerThumbnail";
+import { useNetwork } from "./NetworkContext";
 
 export function ModelInspector() {
-  const { nodes, edges } = useFlowStore();
-
-  const metrics = useMemo(() => {
-    if (nodes.length === 0) return null;
-    const dag = parseGraphToDAG(nodes, edges);
-    if (!dag.isValid) return null;
-    const { nodeShapes } = computeShapes(dag, inputShapeOf(nodes));
-    return computeModelMetrics(dag.orderedNodes, dag.edgeMap, nodeShapes);
-  }, [nodes, edges]);
+  const { metrics, status, activations } = useNetwork();
+  const { focusLayer } = useGraphActions();
+  const [activeId, setActiveId] = useState<string | null>(null);
 
   if (!metrics || metrics.layers.length === 0) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 px-8 text-center">
-        <p className="text-[13px] text-ink-muted">Nothing to inspect yet</p>
-        <p className="max-w-[240px] text-xs text-ink-faint">
-          Add layers to the canvas and connect them. Parameter counts and tensor
-          shapes appear here as you build.
-        </p>
+      <div className="grid h-full place-items-center px-10 text-center">
+        <div>
+          <p className="font-display text-lg">Nothing to measure yet</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+            {status.phase === "error"
+              ? status.detail
+              : "Add layers to see their parameters, memory and shapes."}
+          </p>
+        </div>
       </div>
     );
   }
 
-  const maxSide = Math.max(
-    1,
-    ...metrics.layers.map((l) =>
-      l.shape && l.shape.length >= 3 ? Math.sqrt(l.shape[0] * l.shape[1]) : 1
-    )
-  );
-  const maxParams = Math.max(1, ...metrics.layers.map((l) => l.params ?? 0));
+  const { layers, totalParams, totalIsComplete, unmodelledTypes, unresolvedCount } = metrics;
+  const active = layers.find(({ id }) => id === activeId);
+  const parts = layers.filter(({ params }) => params);
+  const largest = Math.max(1, ...parts.map(({ params }) => params ?? 0));
+  const share = active?.params && totalParams > 0 ? (active.params / totalParams) * 100 : 0;
+  const hover = (layer: LayerMetrics) => ({
+    onMouseEnter: () => setActiveId(layer.id),
+    onMouseLeave: () => setActiveId(null),
+  });
 
   return (
     <div className="flex h-full flex-col">
-      <header className="shrink-0 border-b border-rule bg-chrome px-4 py-3">
-        <h2 className="font-display text-[15px] font-semibold tracking-tightish text-ink">
-          Model Inspector
-        </h2>
-
-        <dl className="mt-3 grid grid-cols-3 gap-2">
-          <div className="rounded-md border border-rule bg-raised px-2.5 py-2 shadow-sm">
-            <dt className="text-[10px] uppercase tracking-wider text-ink-faint">Parameters</dt>
-            <dd className="mt-0.5 font-mono text-[15px] tabular-nums text-ink">
-              {formatCount(metrics.totalParams)}
-              {!metrics.totalIsComplete && <span className="text-amber-700">+</span>}
-            </dd>
-          </div>
-          <div className="rounded-md border border-rule bg-raised px-2.5 py-2 shadow-sm">
-            <dt className="text-[10px] uppercase tracking-wider text-ink-faint">Weights</dt>
-            <dd className="mt-0.5 font-mono text-[15px] tabular-nums text-ink">
-              {formatBytes(metrics.weightBytes)}
-            </dd>
-          </div>
-          <div className="rounded-md border border-rule bg-raised px-2.5 py-2 shadow-sm">
-            <dt className="text-[10px] uppercase tracking-wider text-ink-faint">Activations</dt>
-            <dd className="mt-0.5 font-mono text-[15px] tabular-nums text-ink">
-              {formatBytes(metrics.totalActivationBytes)}
-            </dd>
-          </div>
-        </dl>
-
-        <p className="mt-2 text-[11px] leading-relaxed text-ink-faint">
-          Derived from the graph on the canvas at float32, one sample per batch.
-          {metrics.unresolvedCount > 0 && (
-            <span className="text-amber-700">
-              {" "}
-              {metrics.unresolvedCount} layer
-              {metrics.unresolvedCount === 1 ? "" : "s"} not connected to the
-              graph, so excluded.
-            </span>
-          )}
-          {metrics.unmodelledTypes.length > 0 && (
-            <span className="text-amber-700">
-              {" "}
-              Excludes {metrics.unmodelledTypes.join(", ")} — not modelled here.
-            </span>
-          )}
+      <header className="border-b border-rule-soft p-4">
+        <p className="text-sm text-ink-muted">{active ? active.type : "Trainable parameters"}</p>
+        <p className="mt-1 text-[40px] font-medium leading-none tracking-[-0.03em] tabular-nums">
+          {active ? formatParams(active) : formatCount(totalParams)}
+          {!active && !totalIsComplete && <span className="text-warn">+</span>}
         </p>
+        <p className="mt-2 text-[13px] text-ink-muted">
+          {active
+            ? active.params
+              ? `${share < 0.1 ? "Under 0.1" : share.toFixed(1)}% of the network`
+              : "Holds no weights of its own"
+            : `${formatBytes(metrics.weightBytes)} of weights, ${formatBytes(metrics.totalActivationBytes)} of activations per sample at float32`}
+        </p>
+
+        {parts.length > 0 && (
+          <div className="mt-4 flex h-6 gap-px">
+            {parts.map((layer) => (
+              <button
+                key={layer.id}
+                type="button"
+                aria-label={`${layer.type}, ${formatParams(layer)} parameters`}
+                {...hover(layer)}
+                onFocus={() => setActiveId(layer.id)}
+                onBlur={() => setActiveId(null)}
+                onClick={() => focusLayer(layer.id)}
+                className={cn(
+                  "min-w-[4px] transition-opacity duration-150",
+                  active && active.id !== layer.id && "opacity-35"
+                )}
+                style={{ flex: `${layer.params} 1 0`, background: heatColor(0.3 + 0.55 * Math.sqrt((layer.params ?? 0) / largest)) }}
+              />
+            ))}
+          </div>
+        )}
+
+        {unresolvedCount > 0 && (
+          <p className="mt-3 text-[13px] text-warn">
+            {unresolvedCount} {unresolvedCount === 1 ? "layer is" : "layers are"} not connected, so
+            not counted.
+          </p>
+        )}
+        {unmodelledTypes.length > 0 && (
+          <p className="mt-3 text-[13px] text-warn">
+            Not counted: {unmodelledTypes.join(", ")}. Neura has no formula for them yet.
+          </p>
+        )}
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {metrics.layers.map((layer) => (
-          <Row key={layer.id} layer={layer} maxSide={maxSide} maxParams={maxParams} />
+      <ul className="min-h-0 flex-1 overflow-y-auto p-2">
+        {layers.map((layer) => (
+          <li key={layer.id}>
+            <button
+              type="button"
+              {...hover(layer)}
+              onClick={() => focusLayer(layer.id)}
+              className={cn(
+                "grid w-full grid-cols-[36px_1fr_auto] items-center gap-3 rounded-md px-2 py-2 text-left",
+                active?.id === layer.id && "bg-raised"
+              )}
+            >
+              <Thumbnail tensor={activations.get(layer.id)} size={36} />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium leading-tight">{layer.type}</span>
+                <span className="mt-0.5 block truncate font-mono text-xs text-ink-muted">
+                  {layer.shape ? layer.shape.join(" × ") : "no shape yet"}
+                </span>
+              </span>
+              <span className="text-right">
+                <span
+                  className={cn(
+                    "block text-sm tabular-nums",
+                    layer.params === null ? "text-warn" : layer.params === 0 ? "text-ink-faint" : "text-ink"
+                  )}
+                >
+                  {formatParams(layer)}
+                </span>
+                {layer.formula && layer.params !== 0 && (
+                  <span title={layer.formula} className="mt-0.5 block max-w-[150px] truncate font-mono text-xs text-ink-faint">
+                    {layer.formula}
+                  </span>
+                )}
+              </span>
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
+}
+
+function formatParams({ params, paramProvenance }: LayerMetrics): string {
+  if (params !== null) return formatCount(params);
+  return paramProvenance === "unresolved" ? "not connected" : "not modelled";
 }
