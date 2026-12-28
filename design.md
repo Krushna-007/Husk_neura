@@ -16,6 +16,23 @@ A product app for people learning and building neural networks. Dark and calm, w
 Each place has its own picture language. The playground draws **shapes**: what size the data is. The digits lesson draws
 **activations**: what the values are. They are never mixed on one screen.
 
+## Home
+A poster you can play with. A real museum object, cut out and very large, stands on a flat colour that belongs to it.
+A lens lies on it and runs a real 3 by 3 filter: inside the lens you see the numbers a network would see. The visitor
+chooses the object, chooses the filter, or types other numbers. Choosing an object changes the colour of the whole poster.
+
+| Object | Ground |
+|---|---|
+| Bronze horse | tomato `#f2603f` |
+| Jade rabbit | pink `#f2a7bd` |
+| Porcelain owl | sky `#7db2f2` |
+| Turquoise hippo | marigold `#f3b53a` |
+| Brass astrolabe | mint `#86cfae` |
+
+Below it, one panel per place, each on its own flat colour with one object cropped by the edge: playground, the clockwork
+frog, because it is a machine built from parts; courses, the wooden monkey. The digits panel shows its live network.
+Text on a colour is always `--color-on-poster`. Posters are for the home page and the head of the courses page only.
+
 ## Playground
 - Palette, 264px: search, layers by category, templates. Click to add, drag to place.
 - Stage: cards that flow from top to bottom.
@@ -41,18 +58,19 @@ A vector is a bar. They come from the real shape, in the colour of the category.
 
 ## Colour
 One neutral, near black. Amber is the one next action, the selection and slider fills. Coral red is only for errors.
-Seven category hues mark kinds of layers in the palette, on cards, in drawings and in the summary, and nothing else:
+Poster colours belong to objects and stay on posters. Seven category hues mark kinds of layers in the palette, on cards, in drawings and in the summary, and nothing else:
 input and output green, core amber-orange, convolution blue, pooling teal, reshape yellow, regularization rose, sequence orchid.
 
 ## Type
-Geist, and Geist Mono for shapes, numbers and code. 13px body, 15px names, 20 to 52px titles. Weights 400 and 500.
+Poligrapher Grotesk Bold for page titles, `.font-poster`, from 28px up and never in the editor's panels.
+Geist for the rest, and Geist Mono for shapes, numbers and code. 13px body, 15px names, 20 to 52px titles. Weights 400 and 500.
 
 ## Surfaces
 Radius 6, 8 and 12. A raised thing has a 1px ring and a short dark drop. No glass, no glow, no gradients on chrome.
 
 ## Motion
 Values change at once. Panels rise once, 220ms, `cubic-bezier(.23, 1, .32, 1)`. The lesson camera takes 700ms.
-Press is `scale(.97)`. Nothing moves under reduced motion.
+The lens crosses the object once when the page opens and then follows the pointer. Press is `scale(.97)`. Nothing moves under reduced motion.
 
 ## Imagery
 | Source | Job |
@@ -60,11 +78,15 @@ Press is `scale(.97)`. Nothing moves under reduced motion.
 | Rune Icons outline | Controls |
 | `LayerGlyph` | One drawing per layer type, showing what it does |
 | `ShapeGlyph` | Data sizes |
-| Activations | Digits lesson only |
+| Activations | Digits lesson, its panel on the home page, and inside the lens |
+| Museum objects, `public/objects` | Home and the head of the courses page. Sources: `research/image-sources.md` |
 
 ## Patterns borrowed
 Settings rows from 21st "Outline Inspector Panel". Card anatomy from 21st "Workflow Node Card".
 Block list with coloured tiles from Plain. Research: `research/visual-builders-2026-12-28.md`.
+
+Lens from 21st "Lens reveal". Selection bar and connected wires from the Nodeflow kit. Visitor page from Nodeflow's
+analytics screen and 21st "Realtime Visitors".
 
 ## Copy
 Sentence case. Buttons say verb and object. An empty state says what is missing and what to do.
