@@ -23,7 +23,9 @@ export function DrawPad({ reading, sample, onDraw, onSample }: DrawPadProps) {
   const frame = useRef(0);
   const isEmpty = !sample && reading.input.data.every((value) => value === 0);
 
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  useEffect(() => {
+    () => cancelAnimationFrame(frame.current);
+  }, []);
 
   // A sample takes the place of whatever was drawn.
   useEffect(() => {
