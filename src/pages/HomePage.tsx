@@ -14,6 +14,7 @@ import { cssColour } from "../lessons/digits/picture";
 import { PixelSheet } from "../lessons/digits/PixelSheet";
 import { STEPS } from "../lessons/digits/steps";
 import { lessonsDone, useCourseStore } from "../lib/course-store";
+import { createTemplate } from "../lib/graph-edit";
 import { packProject, PLAYGROUND, savedProject } from "../lib/project-file";
 import { hrefOf } from "../lib/router";
 import { getAllTemplates, getTemplateById, type NetworkTemplate } from "../lib/templates";
@@ -151,8 +152,10 @@ function CoursesPanel() {
 
 function Templates() {
   // Opened like a shared link, so it asks before it takes the place of any work.
-  const open = async ({ network }: NetworkTemplate) => {
-    const packed = await packProject({ nodes: network.nodes, edges: network.edges, training: DEFAULT_TRAINING });
+  const open = async ({ id }: NetworkTemplate) => {
+    const graph = createTemplate(id, { x: 0, y: 0 });
+    if (!graph) return;
+    const packed = await packProject({ ...graph, training: DEFAULT_TRAINING });
     window.location.hash = `${hrefOf("playground")}?n=${packed}`;
   };
   return (
