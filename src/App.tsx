@@ -1,26 +1,29 @@
-import { useEffect } from "react";
-import { ReactFlowProvider } from "@xyflow/react";
+import { lazy, Suspense, useEffect } from "react";
 
-import { AppShell } from "./components/AppShell";
-import { DeviceWarning } from "./components/DeviceWarning";
-import { NetworkProvider } from "./components/NetworkContext";
-import { useFlowStore } from "./lib/flow-store";
+import { useRoute, type Page } from "./lib/router";
+import HomePage from "./pages/HomePage";
 
-function App() {
-  const initializeHistory = useFlowStore((state) => state.initializeHistory);
+const PlaygroundPage = lazy(() => import("./pages/PlaygroundPage"));
+const DigitsPage = lazy(() => import("./pages/DigitsPage"));
+const CoursesPage = lazy(() => import("./pages/CoursesPage"));
+
+const TITLES: Record<Page, string> = {
+  home: "Neura, build and understand neural networks",
+  playground: "Playground, Neura",
+  digits: "Handwritten digits, Neura",
+  courses: "Courses, Neura",
+};
+
+export default function App() {
+  const { page } = useRoute();
 
   useEffect(() => {
-    initializeHistory();
-  }, [initializeHistory]);
+    document.title = TITLES[page];
+  }, [page]);
 
   return (
-    <ReactFlowProvider>
-      <NetworkProvider>
-        <DeviceWarning />
-        <AppShell />
-      </NetworkProvider>
-    </ReactFlowProvider>
+    <Suspense fallback={<div className="h-dvh bg-paper" />}>
+      {page === "playground" ? <PlaygroundPage /> : page === "digits" ? <DigitsPage /> : page === "courses" ? <CoursesPage /> : <HomePage />}
+    </Suspense>
   );
 }
-
-export default App;
