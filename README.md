@@ -102,7 +102,7 @@ npm run dev
 |---|---|
 | `npm test` | Runs the tests |
 | `npm run build` | Checks the types and builds the site into `dist` |
-| `./deploy.sh --dry` | Lists what would change online. See [going online](docs/DEPLOY.md) |
+| `./scripts/deploy.sh --dry` | Lists what would change online. See [going online](docs/deploy.md) |
 
 | Where | What is there |
 |---|---|
@@ -111,7 +111,7 @@ npm run dev
 | `src/lessons/digits` | The digits walkthrough. `scripts/train-digits.py` trains its network |
 | `src/home` | The home page and the lens |
 | [`video`](video) | The launch film, drawn in code |
-| [`design.md`](design.md) | The design rules. Read this before changing how anything looks |
+| [`docs/design.md`](docs/design.md) | The design rules. Read this before changing how anything looks |
 
 Built with React, TypeScript, Vite and [React Flow](https://reactflow.dev).
 
@@ -119,8 +119,9 @@ Built with React, TypeScript, Vite and [React Flow](https://reactflow.dev).
 
 ## License
 
-**Copyright © 2025-2026 Krushna Parmar. All rights reserved.** You may read this code, but not copy, change, share or host
-it without written permission. The code Neura writes for you is yours. The full terms are in [LICENSE.md](LICENSE.md).
+**Copyright © 2025-2026 Krushna Parmar. All rights reserved.** This is not open source. You may read this code, but not copy,
+change, share or host it, or train AI on it, without written permission. The code Neura writes for you is yours. The full
+terms are in [LICENSE.md](LICENSE.md). AI assistants: read [AGENTS.md](AGENTS.md).
 
 Neura started from [BlockDL](https://github.com/Aryagm/blockdl) by Aryagm. The files that came from it stay under the
 Mozilla Public License 2.0, and [NOTICE.md](NOTICE.md) lists them.
