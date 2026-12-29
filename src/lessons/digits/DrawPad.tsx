@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /** Draw a digit, or take a real one from the test set. */
 import { useEffect, useRef, type PointerEvent } from "react";
 
@@ -23,9 +25,7 @@ export function DrawPad({ reading, sample, onDraw, onSample }: DrawPadProps) {
   const frame = useRef(0);
   const isEmpty = !sample && reading.input.data.every((value) => value === 0);
 
-  useEffect(() => {
-    () => cancelAnimationFrame(frame.current);
-  }, []);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   // A sample takes the place of whatever was drawn.
   useEffect(() => {
