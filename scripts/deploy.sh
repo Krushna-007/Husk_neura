@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
+# Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+# No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 # Put the site online. The copy from before is kept on the server, and so is every visit.
-#   ./deploy.sh          test, build, back up, upload
-#   ./deploy.sh --dry    only say which files would change
+#   ./scripts/deploy.sh          test, build, back up, upload
+#   ./scripts/deploy.sh --dry    only say which files would change
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 host=cb-hostitbro
 site=neura-huskml.maverickspectrum.com

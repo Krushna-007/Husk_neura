@@ -82,11 +82,11 @@ The lens crosses the object once when the page opens and then follows the pointe
 | `LayerGlyph` | One drawing per layer type, showing what it does |
 | `ShapeGlyph` | Data sizes |
 | Activations | Digits lesson, its panel on the home page, and inside the lens |
-| Museum objects, `public/objects` | Home and the head of the courses page. Sources: `research/image-sources.md` |
+| Museum objects, `public/objects` | Home and the head of the courses page. Sources: `docs/image-sources.md` |
 
 ## Patterns borrowed
 Settings rows from 21st "Outline Inspector Panel". Card anatomy from 21st "Workflow Node Card".
-Block list with coloured tiles from Plain. Research: `research/visual-builders-2026-12-28.md`.
+Block list with coloured tiles from Plain.
 
 Lens from 21st "Lens reveal". Selection bar and connected wires from the Nodeflow kit. Visitor page from Nodeflow's
 analytics screen and 21st "Realtime Visitors".

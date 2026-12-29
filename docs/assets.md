@@ -6,7 +6,7 @@
 | `runeicons` (outline) | `src/assets/icons/*.svg` | Control icons |
 | `poligrapher-grotesk` | `public/fonts/Poligrapher-Bold.woff2` | Page titles |
 
-Pictures: seven museum objects in `public/objects`, listed with their sources in `research/image-sources.md`.
+Pictures: seven museum objects in `public/objects`, listed with their sources in `docs/image-sources.md`.
 
 Everything else is drawn from data:
 

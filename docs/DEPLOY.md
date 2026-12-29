@@ -1,6 +1,6 @@
 # Going online
 
-`./deploy.sh` tests, builds, keeps a copy of the version before and uploads the new one. `./deploy.sh --dry` only lists
+`./scripts/deploy.sh` tests, builds, keeps a copy of the version before and uploads the new one. `./scripts/deploy.sh --dry` only lists
 changes.
 
 ## Visitors

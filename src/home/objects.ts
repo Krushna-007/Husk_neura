@@ -1,4 +1,6 @@
-/** The museum objects on the posters. Sources: research/image-sources.md. */
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
+/** The museum objects on the posters. Sources: docs/image-sources.md. */
 
 export interface PosterObject {
   id: string;
