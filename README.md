@@ -1,193 +1,134 @@
-# 🧠 HuskML
+<div align="center">
 
-> **"Because even neural networks deserve a GUI"**  
-> *No more fighting with tensor dimensions at 3 AM. We've all been there.*
+<img src="public/favicon.svg" width="72" alt="">
 
-[![LinkedIn](https://img.shields.io/badge/Follow%20on-LinkedIn-0077B5?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/company/huskml)
-[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL%20v3-blue.svg?style=for-the-badge)](LICENSE.md)
-[![Live Demo](https://img.shields.io/badge/Try%20It-Live-gold?style=for-the-badge)](https://neura-huskml.maverickspectrum.com)
+# Neura
 
-**Neura-HuskML** is a visual playground for designing deep learning architectures. Think Figma, but for neural networks—minus the design tears, plus the compile-time shape errors (we catch them early, promise 🙏).
+**See what a neural network sees.**
 
----
+Build a network from layers and take the Keras or PyTorch code with you.<br>
+Or step inside one that reads your handwriting.
 
-## 🤔 Why Does This Exist?
+[**Open Neura**](https://neura-huskml.maverickspectrum.com) · [Playground](https://neura-huskml.maverickspectrum.com/#/playground) · [Handwritten digits](https://neura-huskml.maverickspectrum.com/#/digits/1) · [Courses](https://neura-huskml.maverickspectrum.com/#/courses)
 
-Let's be honest: Writing `model.add()` 47 times to prototype a CNN feels like writing "I will not talk in class" on a blackboard. So we built this.
+<a href="https://neura-huskml.maverickspectrum.com"><img src="docs/readme/film.webp" width="100%" alt="From the launch film: a lens over a bronze horse turns it into the numbers a network sees, then the Neura logo appears"></a>
 
-**Perfect for:**
-- 🎓 **Students** learning ML who want to *see* what a ConvNet looks like before debugging PyTorch for 6 hours
-- 🚀 **Researchers** rapidly prototyping architectures (no more forgetting which layer you just added)
-- 👩‍🏫 **Educators** teaching DL concepts without students getting lost in boilerplate
-- 🧪 **Hobbyists** who just want to build a cat classifier and move on with life
+<sub>From the launch film. No install, no account: it runs in your browser.</sub>
 
----
+</div>
 
-## ✨ Core Features
+<br>
 
-Neura has three places:
+## Stack the layers. The code writes itself.
 
-| Place | What it is for |
+<img src="docs/readme/build.webp" width="100%" alt="Layers stack into a network, the number of filters is dragged, and the PyTorch and Keras code follows">
+
+The playground gives you full control over a network. Drag 28 kinds of layer onto the stage, change any setting, and the
+code on the right follows as you work.
+
+<img src="docs/readme/playground.webp" width="100%" alt="The playground: layers on the left, a LeNet on the stage, training settings and PyTorch code on the right">
+
+| | |
 |---|---|
-| **Playground** | Full control over a network, and the code for it |
-| **Handwritten digits** | A guided walk through one trained network |
-| **Courses** | Short lessons where you build as you read |
+| **Shapes you can trust** | Every card shows what goes in and what comes out, and says why two layers do not fit |
+| **Keras and PyTorch** | Both come with the network and a `train()` function, ready for a notebook |
+| **Training settings** | Optimizer, learning rate, loss, epochs, batch size, validation and early stopping |
+| **What it costs** | Parameters, weights and memory per layer, with the sum written out |
+| **Share a link** | The link holds the whole network. Nothing is uploaded |
+| **Hard to lose work** | It saves as you go, and everything can be undone |
 
-### 🔍 **The lens**
-The home page starts with a museum object under a lens that runs a real 3 by 3 filter. Type other numbers and see
-what they find. The code is in `src/home` and `src/lib/kernel.ts`.
+<details>
+<summary><b>Handy keys</b></summary>
+<br>
 
-### 🎨 **Playground**
-Drag, drop, connect. It's like LEGO but for tensors.
-- **28 layer types**: Dense, convolution, pooling, LSTM, embedding, merge and more
-- **Every setting is editable**: Drag a row to change it, or click and type an exact value
-- **Name layers, turn them off, duplicate them**: The code follows
-- **Training settings**: Optimizer, learning rate, loss, epochs, batch size, validation and early stopping
-- **Keras and PyTorch**: Both come with the network and a `train()` function
-- **Live shape checks**: Every card shows the shape coming in and going out, and says why two layers do not fit
-- **Several layers at once**: Hold Shift and drag, then duplicate, turn off or delete them together
-- **Quick add**: Press Cmd or Ctrl + K, or point at a wire, to add a layer
+| Keys | What they do |
+|---|---|
+| <kbd>Cmd</kbd> or <kbd>Ctrl</kbd> + <kbd>K</kbd> | Add a layer by name |
+| <kbd>Shift</kbd> + drag | Select several layers |
+| <kbd>Shift</kbd> + <kbd>T</kbd> | Tidy the layout |
+| <kbd>Shift</kbd> + <kbd>F</kbd> | Fit the network on screen |
 
-### ✍️ **Handwritten digits**
-Draw a digit and follow it through a network that reads 99.05% of the 10,000 MNIST test digits correctly.
-- **Nine steps**: Pixels, filters, ReLU, pooling, combining patterns, flatten, dense, softmax and mistakes
-- **Real numbers**: Point anywhere to see the sum behind a value
-- **One question per step**, with an explanation
+</details>
 
-### 🔧 **Quality-of-Life Magic**
-- **Share a link**: The link holds the whole network, nothing is uploaded
-- **Export to JSON**: Save your work as a file
-- **Autosave**: Your network is still there when you come back
-- **Undo/Redo**: We all make mistakes (looking at you, accidental Dropout=0.99)
-- **Templates**: Pre-built architectures so you don't start from scratch
+<br>
 
----
+## Draw a digit. Follow it all the way through.
 
-## 🚀 Quick Start
+<img src="docs/readme/digits.webp" width="100%" alt="A seven is drawn, passes through convolution and pooling, and the network answers seven">
 
-### 🌐 Online (Zero Setup)
-Just click → [huskml.maverickspectrum.com](https://neura-huskml.maverickspectrum.com)
+Nine short steps inside a real trained network, from pixels to the answer. It reads **99.05%** of the 10,000 MNIST test
+digits correctly. Point at any value to see the sum behind it.
 
-### 💻 Local Development
+<table>
+<tr>
+<td width="50%"><img src="docs/readme/filter.webp" alt="A filter slides over a seven and makes eight feature maps"></td>
+<td width="50%"><img src="docs/readme/answer.webp" alt="The last layer turns scores into shares, with seven at 100 percent"></td>
+</tr>
+<tr>
+<td align="center"><sub>A filter looks for one small pattern</sub></td>
+<td align="center"><sub>Scores become an answer</sub></td>
+</tr>
+</table>
+
+<br>
+
+## Play with the lens. Learn by building.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/readme/lens.webp" alt="The home page: a porcelain owl under a lens that shows its outline"></td>
+<td width="50%"><img src="docs/readme/courses.webp" alt="The courses page with four lessons"></td>
+</tr>
+<tr>
+<td align="center"><sub>Five museum objects, and nine numbers you can change</sub></td>
+<td align="center"><sub>Lessons that check your work as you build</sub></td>
+</tr>
+</table>
+
+<br>
+
+## Run it on your computer
+
+For collaborators. You need Node.js.
 
 ```bash
-# Clone this beauty
 git clone https://github.com/Krushna-007/Husk_neura.git
 cd Husk_neura
-
-# Install dependencies
 npm install
-
-# Fire it up
 npm run dev
-
-# Open http://localhost:5173 (Vite will pick the next free port if busy)
 ```
 
-**Tech Stack:** React + TypeScript + React Flow + Vite *(the good stuff)*
+| Command | What it does |
+|---|---|
+| `npm test` | Runs the tests |
+| `npm run build` | Checks the types and builds the site into `dist` |
+| `./deploy.sh --dry` | Lists what would change online. See [going online](docs/DEPLOY.md) |
 
----
+| Where | What is there |
+|---|---|
+| `src/components` | The playground |
+| `src/lib` | Layers, shapes and the code for Keras and PyTorch |
+| `src/lessons/digits` | The digits walkthrough. `scripts/train-digits.py` trains its network |
+| `src/home` | The home page and the lens |
+| [`video`](video) | The launch film, drawn in code |
+| [`design.md`](design.md) | The design rules. Read this before changing how anything looks |
 
-## 📖 How It Works
+Built with React, TypeScript, Vite and [React Flow](https://reactflow.dev).
 
-1. **Click layers** in the palette to chain them, or drag them onto the stage
-2. **Connect them** by dragging from the dot under one to the dot above another
-3. **Watch the code** generate in real-time on the right
-4. **Copy & run** in your Jupyter notebook or Python script
+<br>
 
-**Pro tip:** Press Shift + T to tidy the layout and Shift + F to fit it on screen. Your future self will thank you.
+## License
 
----
+**Copyright © 2025-2026 Krushna Parmar. All rights reserved.** You may read this code, but not copy, change, share or host
+it without written permission. The code Neura writes for you is yours. The full terms are in [LICENSE.md](LICENSE.md).
 
-## 🎯 Use Cases
+Neura started from [BlockDL](https://github.com/Aryagm/blockdl) by Aryagm. The files that came from it stay under the
+Mozilla Public License 2.0, and [NOTICE.md](NOTICE.md) lists them.
 
-| Use Case | Description |
-|----------|-------------|
-| **Rapid Prototyping** | Test 5 different architectures in 10 minutes |
-| **Learning Tool** | See how CNNs and RNNs fit together |
-| **Teaching** | Show students *why* dimensions matter |
-| **Debugging** | Spot shape mismatches before writing a single line of code |
+<br>
 
----
+<div align="center">
 
-## 🎨 Design
+Made with curiosity by [Krushna Parmar](https://www.linkedin.com/in/krushna-parmar-0b55411b3) · [HuskML on LinkedIn](https://www.linkedin.com/company/huskml)
 
-A dark, calm editor where colour says what kind of layer something is. The rules
-are in [design.md](design.md) and the colours in `src/styles/tokens.css`. The
-digit network is trained by `scripts/train-digits.py` and runs in the browser
-from `src/lessons/digits`.
-
-Pictures come from open museum collections. `research/image-sources.md` lists where to find more.
-
----
-
-## 📈 Visitors and going online
-
-`./deploy.sh` tests, builds, keeps a copy of the version before and uploads the new one. `./deploy.sh --dry` only lists changes.
-
-The site counts its own visits: `src/lib/visits.ts` sends them and `public/stats` keeps them in a SQLite file beside the
-site. The page at `/stats/` shows visitors, sources, countries, pages, time and what people did. No cookies, no names, no
-addresses: the code for a visitor changes every day. Set its password once, on the server:
-
-```bash
-php ~/neura-huskml.maverickspectrum.com/stats/set-password.php
-```
-
-Give links you share a name to see them apart: `?utm_source=linkedin&utm_campaign=launch`.
-
----
-
-## 🔬 Summary
-
-Next to the code is a summary that shows what the network on the stage costs.
-
-- Trainable parameters per layer, with the arithmetic shown — a Conv2D reads
-  `5x5 x 32 x 64 + 64 bias`
-- Output shape and activation bytes per layer, from the same shape inference
-  the canvas uses for validation, so the two cannot disagree
-- Model totals: parameters, weight storage and activation memory at float32
-
-Numbers are labelled with their provenance and nothing is invented: a layer
-type the module does not model reports "not modelled", and a layer that shape
-inference never reached reports "not connected". Those are different failures
-and the totals report them separately, so a partial total never reads as a
-complete one.
-
-Verified against LeNet: 832 / 51,264 / 376,440 / 10,164 / 850 = **439,550
-parameters**, matching both the Keras and PyTorch models it generates.
-
----
-
-## 🙏 Attribution
-
-- **Visual Concept Inspiration**: Shoutout to [blockdl.com](https://blockdl.com) for pioneering the drag-and-drop ML editor concept
-- **Icons**: Rune Icons
-- **Graph Engine**: [React Flow](https://reactflow.dev)
-- **Vibes**: Countless cups of chai ☕
-
----
-
-## 📜 License
-
-**AGPL-3.0** — Use it, fork it, modify it. Just share your improvements back with the community.  
-See [LICENSE.md](LICENSE.md) for the legal jazz.
-
----
-
-## 🤝 Contributing
-
-Found a bug? Want to add a feature? PRs are welcome!  
-*(No judgment if it's your first one—we've all been there)*
-
----
-
-## 💌 Made with ❤️ (and a lot of coffee)
-
-Built by folks who got tired of manually writing `Conv2D((3, 3), activation='relu')` for the 100th time.
-
-**Connect with us:**  
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-Follow-0077B5?style=flat&logo=linkedin)](https://www.linkedin.com/company/huskml)
-
----
-
-*P.S. If this saved you from a tensor shape error, consider giving us a ⭐ on GitHub. It fuels our dopamine receptors.*
+</div>
