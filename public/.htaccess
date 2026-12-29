@@ -12,6 +12,8 @@
 <IfModule mod_headers.c>
     Header set Access-Control-Allow-Origin "*"
     Header set X-Content-Type-Options "nosniff"
+    # Text and data mining rights are reserved (W3C TDM Reservation Protocol).
+    Header set tdm-reservation "1"
     Header set Referrer-Policy "strict-origin-when-cross-origin"
     # The page names the files of the newest version, so it is always asked for again.
     <FilesMatch "\.html$">
