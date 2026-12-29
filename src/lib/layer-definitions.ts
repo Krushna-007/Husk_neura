@@ -1,3 +1,5 @@
+// Based on BlockDL by Aryagm. Changes Copyright (c) 2025-2026 Krushna Parmar.
+// This file is under the Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/. SPDX-License-Identifier: MPL-2.0
 /**
  * Unified Layer Definitions - Pure TypeScript Approach
  *
@@ -3769,13 +3771,6 @@ export const layerDefinitions: Record<string, LayerDefinition> = {
 };
 
 /**
- * Get all layer definitions
- */
-export function getAllLayers(): Record<string, LayerDefinition> {
-  return layerDefinitions;
-}
-
-/**
  * Get layer definition by type
  */
 export function getLayerDefinition(
@@ -3793,33 +3788,6 @@ export function getLayersByCategory(
   return Object.entries(layerDefinitions)
     .filter(([, def]) => def.metadata.category === category)
     .map(([type, definition]) => ({ type, definition }));
-}
-
-// ============================================================================
-// LAYER ACCESS FUNCTIONS
-// ============================================================================
-
-/**
- * Get icon for a layer type
- */
-export function getLayerIcon(type: string): string {
-  const definition = layerDefinitions[type];
-  return definition?.metadata.icon || "🔧";
-}
-
-/**
- * Get all available layer types with basic metadata
- */
-export function getLayerTypes(): Array<{
-  type: string;
-  icon: string;
-  description: string;
-}> {
-  return Object.entries(layerDefinitions).map(([type, definition]) => ({
-    type,
-    icon: definition.metadata.icon,
-    description: definition.metadata.description,
-  }));
 }
 
 /** How many times a layer repeats, from its multiplier parameter. */

@@ -1,3 +1,5 @@
+// Based on BlockDL by Aryagm. Changes Copyright (c) 2025-2026 Krushna Parmar.
+// This file is under the Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/. SPDX-License-Identifier: MPL-2.0
 /**
  * PyTorch Code Generation System
  * 
@@ -94,7 +96,7 @@ function dimsAfter(
 /**
  * nn.Sequential can only express a single chain with one input.
  */
-export function requiresCustomModule(dagResult: DAGResult): boolean {
+function requiresCustomModule(dagResult: DAGResult): boolean {
   const { edgeMap, orderedNodes } = dagResult;
   const inputCounts = new Map<string, number>();
 
@@ -153,7 +155,7 @@ function getInputNotes(layers: LayerObject[]): string[] {
 /**
  * Generates PyTorch nn.Sequential model code for simple linear architectures
  */
-export function generatePyTorchSequential(
+function generatePyTorchSequential(
   layers: LayerObject[],
   shapes: PyTorchShapeResult
 ): string {
@@ -194,7 +196,7 @@ export function generatePyTorchSequential(
 /**
  * Generates PyTorch custom nn.Module class for complex architectures
  */
-export function generatePyTorchModule(
+function generatePyTorchModule(
   dagResult: DAGResult,
   shapes: PyTorchShapeResult = computePyTorchShapes(dagResult)
 ): string {

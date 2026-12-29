@@ -1,3 +1,5 @@
+// Based on BlockDL by Aryagm. Changes Copyright (c) 2025-2026 Krushna Parmar.
+// This file is under the Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/. SPDX-License-Identifier: MPL-2.0
 /**
  * Neural Network Templates System
  *
@@ -40,59 +42,6 @@ export interface NetworkTemplate {
     createdAt: string;
   };
 }
-
-export interface TemplateCategory {
-  name: string;
-  color: string;
-  description: string;
-  icon: string;
-}
-
-// Template categories
-export const templateCategories: Record<string, TemplateCategory> = {
-  classification: {
-    name: "Classification",
-    color: "green",
-    description: "Networks for classification tasks",
-    icon: "🎓",
-  },
-  regression: {
-    name: "Regression",
-    color: "blue",
-    description: "Networks for regression tasks",
-    icon: "📊",
-  },
-  cnn: {
-    name: "CNN",
-    color: "purple",
-    description: "Convolutional neural networks for images",
-    icon: "🌐",
-  },
-  rnn: {
-    name: "RNN",
-    color: "cyan",
-    description: "Recurrent networks for sequences",
-    icon: "⚡",
-  },
-  autoencoder: {
-    name: "Autoencoder",
-    color: "orange",
-    description: "Networks for dimensionality reduction",
-    icon: "🔮",
-  },
-  gan: {
-    name: "GAN",
-    color: "red",
-    description: "Generative adversarial networks",
-    icon: "🎭",
-  },
-  transformer: {
-    name: "Transformer",
-    color: "indigo",
-    description: "Attention-based architectures",
-    icon: "🔥",
-  },
-};
 
 // Template data - now uses existing JSON format
 export const templates: NetworkTemplate[] = [
@@ -1453,13 +1402,6 @@ export const templates: NetworkTemplate[] = [
 
 
 ];
-
-// Utility functions
-export function getTemplatesByCategory(category: string): NetworkTemplate[] {
-  return templates.filter(
-    (template: NetworkTemplate) => template.category === category
-  );
-}
 
 export function getAllTemplates(): NetworkTemplate[] {
   return templates;
