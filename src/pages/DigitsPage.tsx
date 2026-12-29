@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /** A guided look inside a network that reads handwritten digits. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 

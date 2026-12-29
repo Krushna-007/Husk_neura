@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /**
  * Graph edits behind the click-to-add library, quick add and tidy.
  * Pure functions: they take a graph and return a new one.

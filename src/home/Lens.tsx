@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /**
  * An object with a lens over it. Inside the lens is the same picture after one
  * filter, value by value. Movement follows 21st "Lens reveal": pointer, finger

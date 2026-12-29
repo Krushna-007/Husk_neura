@@ -1,3 +1,5 @@
+# Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+# No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 """Train the small network used by the handwritten digits lesson.
 
 Reads MNIST from an ARFF file (OpenML "mnist_784"), trains with small shifts, turns and

@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /** A whole network in one line: the size of the data after every layer. */
 import { memo, useMemo } from "react";
 

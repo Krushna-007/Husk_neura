@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /**
  * The network, left to right. The view moves to the layers of the current step.
  * Pointing at a map moves the spot that the guide explains.

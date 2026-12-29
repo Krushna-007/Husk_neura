@@ -1,3 +1,5 @@
+# Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+# No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 """The soundtrack: the song cut on its bar lines, and short sounds on what the hand and the cards do.
 
 python3 -I video/tools/sound.py song.m4a out.wav     (needs numpy and ffmpeg)

@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /**
  * The trained digit network, run in the browser one layer at a time.
  * Trained by scripts/train-digits.py. Channels come last, like in Keras.

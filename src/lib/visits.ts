@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /**
  * Counts visits for the owner's private page at /stats/. No cookies, and
  * nothing that says who somebody is. The server side is public/stats/hit.php.

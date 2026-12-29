@@ -1,4 +1,6 @@
 <?php
+/* Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+   No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura */
 /** Shared by the collector and the statistics page. The data lives beside the site, never inside it. */
 declare(strict_types=1);
 

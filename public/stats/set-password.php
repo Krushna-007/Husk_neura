@@ -1,4 +1,6 @@
 <?php
+/* Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+   No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura */
 /** Sets the password of the statistics page. Only from a terminal: php set-password.php */
 declare(strict_types=1);
 

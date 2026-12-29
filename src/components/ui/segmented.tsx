@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /** A choice between a few views, as plain words. The chosen one is lit. */
 import { useRef, type KeyboardEvent } from "react";
 

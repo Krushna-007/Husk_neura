@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /** What can be done with several layers at once. One layer has its panel for this. */
 import { useFlowStore } from "../lib/flow-store";
 import { useGraphActions } from "../lib/use-graph-actions";

@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /** The part of the code that trains the network, for Keras and for PyTorch. */
 import type { DAGResult, LayerObject } from "./dag-parser";
 import { DEFAULT_TRAINING, type Loss, type Optimizer, type Training } from "./training";

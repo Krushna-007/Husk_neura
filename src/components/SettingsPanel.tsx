@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /** Settings for what is selected: one layer, several, or the training. */
 import { useFlowStore } from "../lib/flow-store";
 import { useGraphActions } from "../lib/use-graph-actions";

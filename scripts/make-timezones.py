@@ -1,3 +1,5 @@
+# Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+# No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 """Which country a time zone is in, and the names of countries, for visitor statistics.
 Writes public/stats/timezones.json.
 

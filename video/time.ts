@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /** Time, springs and beats. Everything in the film is a function of the second it is at. */
 export const BEAT = 60 / 134;
 export const LENGTH = 38.4;

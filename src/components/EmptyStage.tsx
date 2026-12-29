@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /** The first thing in an empty playground: start from data, or from a finished network. */
 import { useCourseStore } from "../lib/course-store";
 import { getAllTemplates } from "../lib/templates";

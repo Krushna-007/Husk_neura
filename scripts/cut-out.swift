@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 // Takes the background out of pictures with the Mac's Vision engine.
 // swift scripts/cut-out.swift <folder for the results> <picture>...
 import Vision

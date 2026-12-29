@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /** Which lesson is open, and what has been done so far. */
 import type { Edge, Node } from "@xyflow/react";
 import { create } from "zustand";

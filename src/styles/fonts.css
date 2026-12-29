@@ -1,3 +1,5 @@
+/* Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+   No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura */
 /* Poligrapher Grotesk Bold, for page titles. */
 @font-face { font-family: "Poligrapher"; src: url("/fonts/Poligrapher-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 /* Geist and Geist Mono, variable weight, cut to Latin and the symbols in use. */

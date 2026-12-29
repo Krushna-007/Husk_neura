@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /** What you do with a whole network: share it, save it as a file, open one, start over. */
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 

@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 // Photographs the real app for the film: the playground without its cards, every card alone, the
 // generated code, the digits lesson and the courses. Needs the dev server: npx vite --port 5183 --strictPort
 import { createRequire } from "module";

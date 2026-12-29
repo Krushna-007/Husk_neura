@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /** How the network will be trained. Shown when no layer is selected. */
 import { useFlowStore } from "../lib/flow-store";
 import { LOSSES, OPTIMIZERS, type Training } from "../lib/training";

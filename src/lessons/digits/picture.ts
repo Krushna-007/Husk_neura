@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /**
  * Values as colour. Warm is positive, cold is negative, dark is close to zero.
  * Every layer is a sheet of maps: one square of pixels for each filter.

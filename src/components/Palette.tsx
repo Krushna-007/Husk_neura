@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /** Every layer and template, by kind. Click to add, or drag to a spot on the stage. */
 import { useState, type DragEvent, type ReactNode } from "react";
 

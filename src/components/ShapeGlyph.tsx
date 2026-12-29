@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /**
  * How big data is, drawn from its shape. An image is a stack of sheets, a
  * sequence is a grid and a row of numbers is a bar. Sizes are on a log scale,
