@@ -1,3 +1,5 @@
+// Copyright (c) 2025-2026 Krushna Parmar. All rights reserved. Not open source: see LICENSE.md.
+// No copying, no reuse and no AI training without written permission. SPDX-License-Identifier: LicenseRef-Neura
 /**
  * The launch film. window.seek(t) draws the frame at t seconds; tools/render.mjs photographs every one.
  * The filters, the digit network and the pictures come from the app itself.
@@ -264,7 +266,7 @@ async function build() {
   /* 21-24: the lens becomes the mark. */
   scene(21, 24, COLOUR.tomato, (el) => {
     const mark = make("div", el, "", { overflow: "hidden", background: INK });
-    const logo = picture(mark, "/favicon_new.svg", { width: "100%", height: "100%" });
+    const logo = picture(mark, "/favicon.svg", { width: "100%", height: "100%" });
     const wrap = make("div", el, "", { left: 690, top: 300, width: 1150, height: 480, overflow: "hidden" });
     const name = make("h1", wrap, "title abs", { left: 0, top: 50, fontSize: "380px", lineHeight: "1" });
     name.textContent = "Neura";
@@ -465,7 +467,7 @@ async function build() {
     const answer = answerOf("horse", 0);
     const brand = make("div", el, "", { left: 100, top: 84, display: "flex", gap: "22px", alignItems: "center" });
     const logo = make("img", brand, "", { width: 84, height: 84 });
-    logo.src = "/favicon_new.svg";
+    logo.src = "/favicon.svg";
     waiting.push(logo.decode());
     make("div", brand, "title", { fontSize: "84px", lineHeight: "84px" }).textContent = "Neura";
     const words = title(el, ["See what", "a neural", "network sees"], 76, 999, { left: 96, top: 262, fontSize: "172px" }, 0.075);

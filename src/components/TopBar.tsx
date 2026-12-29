@@ -1,3 +1,5 @@
+// Based on BlockDL by Aryagm. Changes Copyright (c) 2025-2026 Krushna Parmar.
+// This file is under the Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/. SPDX-License-Identifier: MPL-2.0
 /** The bar every page shares: whose app this is, where you are, and the page's own tools. */
 import type { ReactNode } from "react";
 
@@ -15,7 +17,7 @@ export function TopBar({ page, children }: { page: Page; children?: ReactNode })
   return (
     <header className="flex h-[52px] shrink-0 items-center gap-1 border-b border-rule-soft bg-chrome pl-4 pr-2 max-md:pl-3">
       <a href={hrefOf("home")} title="Neura home" className="flex items-center gap-2.5 rounded-sm">
-        <img src="/favicon_new.svg" alt="" className="size-6" />
+        <img src="/favicon.svg" alt="" className="size-6" />
         <span className={cn("text-[15px] font-medium leading-none", here && "max-md:sr-only")}>Neura</span>
       </a>
       {here && (
